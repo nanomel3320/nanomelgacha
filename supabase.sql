@@ -23,7 +23,7 @@ create policy "player delete own" on public.saves for delete to authenticated
 
 -- 管理者は全員分を読み取れる（書き換えはできない）
 create policy "admin select all" on public.saves for select to authenticated
-  using ((auth.jwt() ->> 'email') = 'admin@example.com');
+  using ((auth.jwt() ->> 'email') = 'run3320@icloud.com');
 
 -- すでに古い版でテーブルを作っていた場合は、上の create table の代わりに次の1行を実行する
 -- alter table public.saves alter column name set not null;
