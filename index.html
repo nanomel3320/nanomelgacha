@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2fb3a7">
+<meta name="theme-color" content="#6b57e0">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ボカロガチャ">
 <title>ボカロP作曲ガチャガチャ</title>
 <meta name="claude:search" content="ボカロ曲を集めるブラウザ用ガチャゲーム。朝・昼・夜にログインしてコインをもらい、カプセルマシンを回してボカロ曲を図鑑に登録する。お気に入りに近い曲が出やすくなり、かぶった曲は欠片になって未入手の曲と交換できる。ティール地にピンクのカプセルマシンが描かれた、図鑑コレクション型のゲーム画面。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#2fb3a7,#0b2624);--deep:light-dark(#0f3b37,#061614);--panel:light-dark(#fff,#123532);--soft:light-dark(#e6f6f3,#0f2d2a);--ink:light-dark(#0f1f1e,#eaf7f5);--sub:light-dark(#4d6563,#9fc2bd);--pink:#ff3d7f;--yel:#ffd23f;--line:light-dark(#cfe6e2,#24504b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.dg{font-family:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1,h2,h3,.dg{font-family:"Exo 2","Zen Kaku Gothic New",sans-serif;font-weight:400;line-height:1.1;margin:0}
 button{font:inherit;cursor:pointer;border:0;min-height:44px;border-radius:14px}
 button:focus-visible,a:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
@@ -107,21 +107,29 @@ main{padding-block:24px 48px}
 <main class="wrap">
 <section class="view" id="v-gacha">
   <div class="stage">
-    <svg class="machine" id="machine" viewBox="0 0 400 520" role="img" aria-label="カプセルマシン">
-      <ellipse cx="200" cy="505" rx="150" ry="12" fill="#00000026"/>
-      <rect id="mBody" x="70" y="250" width="260" height="250" rx="26" fill="#ff3d7f"/>
-      <rect id="mHead" x="70" y="250" width="260" height="36" rx="18" fill="#e0236a"/>
-      <circle cx="200" cy="150" r="128" fill="#e9fbf8" stroke="#0f3b37" stroke-width="10"/>
-      <g class="balls">
-        <g id="balls"></g>
+    <svg class="machine" id="machine" viewBox="0 0 400 520" role="img" aria-label="ガチャのクリスタル">
+      <defs>
+        <radialGradient id="cgGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#b9a6ff" stop-opacity=".55"/><stop offset="1" stop-color="#b9a6ff" stop-opacity="0"/></radialGradient>
+        <linearGradient id="cgShine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      </defs>
+      <circle cx="200" cy="230" r="190" fill="url(#cgGlow)"/>
+      <g id="handle">
+        <circle cx="200" cy="230" r="172" fill="none" stroke="#9c8ff0" stroke-width="1.5" stroke-dasharray="2 10" opacity=".9"/>
+        <circle cx="200" cy="230" r="150" fill="none" stroke="#9c8ff0" stroke-width="1" opacity=".5"/>
+        <path d="M200 50 l8 8 -8 8 -8 -8z M200 394 l8 8 -8 8 -8 -8z M20 230 l8 -8 8 8 -8 8z M364 230 l8 -8 8 8 -8 8z" fill="#9c8ff0"/>
       </g>
-      <path d="M110 70 q40 -40 100 -40" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" opacity=".8"/>
-      <rect x="105" y="300" width="190" height="40" rx="10" fill="#0f3b37"/>
-      <text x="200" y="327" text-anchor="middle" fill="#ffd23f" font-family="Dela Gothic One" font-size="17" id="mLabel">通常 1 COIN</text>
-      <g id="handle"><circle cx="300" cy="420" r="38" fill="#ffd23f" stroke="#0f3b37" stroke-width="8"/><rect x="292" y="388" width="16" height="64" rx="8" fill="#0f3b37"/></g>
-      <rect x="100" y="388" width="110" height="80" rx="16" fill="#0f3b37"/>
-      <rect x="112" y="400" width="86" height="56" rx="12" fill="#06201d"/>
-      <g id="drop" opacity="0"><circle cx="155" cy="432" r="20" fill="#ffd23f"/><path d="M135 432h40" stroke="#0f3b37" stroke-width="4"/></g>
+      <g class="cgem">
+        <path id="mBody" d="M200 70 L318 230 L200 390 L82 230 Z" fill="#6b57e0"/>
+        <path id="mHead" d="M200 70 L250 230 L200 390 L150 230 Z" fill="#5a43d6" opacity=".85"/>
+        <path d="M200 70 L318 230 L200 230 Z" fill="#fff" opacity=".22"/>
+        <path d="M82 230 L200 390 L200 230 Z" fill="#000" opacity=".12"/>
+        <path d="M200 70 L318 230 L200 390 L82 230 Z" fill="url(#cgShine)"/>
+        <path d="M200 70 L318 230 L200 390 L82 230 Z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+        <g class="balls"><g id="balls"></g></g>
+      </g>
+      <g id="drop" opacity="0"><circle cx="200" cy="230" r="130" fill="#fff" opacity=".55"/><path d="M200 120 L214 216 L310 230 L214 244 L200 340 L186 244 L90 230 L186 216 Z" fill="#fff"/></g>
+      <rect x="110" y="452" width="180" height="40" fill="#2a2550" opacity=".9" transform="skewX(-14)" transform-origin="200 472"/>
+      <text x="200" y="479" text-anchor="middle" fill="#ffd36b" font-family="'Exo 2','Zen Kaku Gothic New',sans-serif" font-weight="700" font-size="17" letter-spacing="2" id="mLabel">通常 1 COIN</text>
     </svg>
     <div class="side">
       <h2>1枚で1曲</h2>
@@ -159,8 +167,8 @@ main{padding-block:24px 48px}
 .card{background:var(--panel);border-radius:18px;padding:14px;text-align:left;color:var(--ink);display:grid;gap:6px;align-content:start;border:2px solid transparent}
 .card:hover{border-color:var(--pink)}
 .thumb{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:var(--soft)}
-.ph{display:grid;place-items:center;width:100%;aspect-ratio:16/9;border-radius:12px;color:#fff;font-family:"Dela Gothic One";font-size:28px}
-.card .no{font-family:"Dela Gothic One";color:var(--pink);font-size:14px}
+.ph{display:grid;place-items:center;width:100%;aspect-ratio:16/9;border-radius:12px;color:#fff;font-family:"Exo 2";font-size:28px}
+.card .no{font-family:"Exo 2";color:var(--pink);font-size:14px}
 .card h3{font-size:18px;line-height:1.25}
 .card .p{font-size:14px;color:var(--sub)}
 .card .st{color:#e0a800;font-size:14px;letter-spacing:1px}
@@ -175,7 +183,7 @@ main{padding-block:24px 48px}
 .prow .t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .prow h3{font-size:22px}
 .prow .meter{height:16px}
-.pct{font-family:"Dela Gothic One";color:var(--pink);font-size:22px}
+.pct{font-family:"Exo 2";color:var(--pink);font-size:22px}
 .tradeTop{background:var(--panel);border-radius:18px;padding:18px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 .gems{display:flex;gap:8px}
 .gems i{width:28px;height:28px;border-radius:6px;transform:rotate(45deg) scale(.75);background:var(--soft);border:2px solid var(--line)}
@@ -193,7 +201,7 @@ main{padding-block:24px 48px}
 .prow.done{outline:3px solid var(--yel)}
 .prow .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .prow .acts .btn{min-height:38px;font-size:14px}
-.stamp{display:inline-block;font-family:"Dela Gothic One";color:#3a2b00;background:var(--yel);border-radius:8px;padding:2px 10px;transform:rotate(-4deg);font-size:14px}
+.stamp{display:inline-block;font-family:"Exo 2";color:#3a2b00;background:var(--yel);border-radius:8px;padding:2px 10px;transform:rotate(-4deg);font-size:14px}
 .ms{font-size:13px;color:var(--sub)}
 .badges{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
 .badge{background:var(--yel);color:#3a2b00;border-radius:999px;padding:6px 14px 6px 8px;font-weight:900;display:flex;align-items:center;gap:8px;box-shadow:0 3px 0 #c99a00}
@@ -358,7 +366,7 @@ footer button{background:transparent;color:#9fc2bd;border:1px solid #ffffff33;pa
 .ov[hidden]{display:none}
 .modal{background:var(--panel);color:var(--ink);border-radius:24px;width:min(680px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:24px;display:grid;gap:14px;position:relative}
 .x{position:absolute;top:10px;right:10px;width:44px;background:var(--soft);color:var(--ink);font-size:20px}
-.modal .no{font-family:"Dela Gothic One";color:var(--pink)}
+.modal .no{font-family:"Exo 2";color:var(--pink)}
 .modal h2{font-size:clamp(26px,5vw,38px);padding-right:44px}
 .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .meta div{background:var(--soft);border-radius:12px;padding:8px 12px;font-size:13px;color:var(--sub)}
@@ -422,7 +430,7 @@ body.mdon footer{padding-bottom:340px}.mdlist{display:flex;flex-wrap:wrap;gap:6p
 .dxbar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;background:var(--panel);border-radius:16px;padding:12px}.dxbar label{display:grid;gap:2px;font-size:12px;color:var(--sub)}
 .dxn{grid-column:1/-1;color:#fff!important}
 .rel{display:grid;gap:8px}.rel h4{font-size:13px;color:var(--sub);margin:0 0 4px}.rel a{background:var(--soft);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--ink);text-decoration:none}
-.hilo{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}.vs{font-family:'Dela Gothic One';color:var(--pink);font-size:22px}
+.hilo{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center}.vs{font-family:'Exo 2';color:var(--pink);font-size:22px}
 .hcard{background:var(--soft);border-radius:16px;padding:10px;display:grid;gap:4px;text-align:left;border:3px solid transparent;color:var(--ink)}.hcard.ok{border-color:#2fb37a}.hcard.ng{opacity:.6}.hv{font-weight:700;font-size:18px;color:var(--pink)}
 textarea.code{width:100%;min-height:110px;border-radius:12px;border:1px solid #cfe3e0;padding:10px;font:12px/1.4 monospace;word-break:break-all}.reveal .yslot{max-width:420px;margin:0 auto}
 .yslot .yfr,.yslot iframe{aspect-ratio:16/9;width:100%;border:0;border-radius:14px;background:#000;display:block}
@@ -3273,7 +3281,7 @@ function obtain(s){
 
 // ===== 描画 =====
 const COLORS=["#ff3d7f","#ffd23f","#39c5bb","#7b61ff","#ff8a3d","#e0236a","#5ad1ff"];
-(function balls(){let h="";for(let i=0;i<22;i++){const a=i*2.4,r=18+((i*37)%80);const x=200+Math.cos(a)*r*.95,y=175+Math.sin(a)*r*.7+ (i%3)*8;h+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="22" fill="${COLORS[i%7]}" stroke="#0f3b37" stroke-width="4"/><path d="M${(x-22).toFixed(0)} ${y.toFixed(0)}h44" stroke="#0f3b37" stroke-width="3"/>`}$("#balls").innerHTML=h})();
+(function balls(){let h="";for(let i=0;i<14;i++){const a=i*2.4,r=14+((i*37)%70);const x=200+Math.cos(a)*r*.55,y=230+Math.sin(a)*r*1.05,z=3+(i%3)*2;h+=`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${z}" fill="#fff" style="animation-delay:${(i*.27).toFixed(2)}s"/>`}$("#balls").innerHTML=h})();
 
 function renderTop(){
   $("#coins").textContent=S.coins;$("#frags").textContent=S.frags;
@@ -3289,7 +3297,7 @@ function renderTop(){
   $("#normalNote").innerHTML=recOn()&&n?`全${SONGS.length}曲から1曲。${p}%の確率で、お気に入りに近い<b>未登録の曲</b>から選びます。`:`全${SONGS.length}曲から、すべて同じ確率で1曲。`;
   renderBeg();const gm=S.gmode||"normal";document.querySelectorAll("[data-gm]").forEach(b=>{b.classList.toggle("on",b.dataset.gm===gm);b.setAttribute("aria-selected",b.dataset.gm===gm)});
   document.querySelectorAll("[data-pane]").forEach(x=>x.hidden=x.dataset.pane!==gm);
-  const MC={beg:["#2fb37a","#1f8a5b","はじめて 1 COIN"],normal:["#ff3d7f","#e0236a","通常 1 COIN"],pick:["#f08a00","#c46f00","PICK UP 1 COIN"],sel:["#7b61ff","#5a43d6","指定 2 COIN"]}[gm];
+  const MC={beg:["#2fb39a","#1f8a76","はじめて 1 COIN"],normal:["#6b57e0","#9a7cf5","通常 1 COIN"],pick:["#e08a10","#ffc75a","PICK UP 1 COIN"],sel:["#3d6be0","#7aa2ff","指定 2 COIN"]}[gm];
   $("#mBody").setAttribute("fill",MC[0]);$("#mHead").setAttribute("fill",MC[1]);$("#mLabel").textContent=MC[2];
   const got=Object.keys(S.owned).length;
   $("#dexTxt").textContent=`${got} / ${SONGS.length}`;$("#dexBar").style.width=(got/SONGS.length*100)+"%";
@@ -3615,7 +3623,7 @@ function renderAll(){renderTop();renderLv();const sd=$("#shareDex");if(sd)sd.hid
 
 // ===== モーダル =====
 const ov=$("#ov"),modal=$("#modal");
-function openModal(html){stopYT();modal.innerHTML='<button class="x" data-close aria-label="閉じる">×</button>'+html;ov.hidden=false;modal.querySelector(".x").focus()}
+function openModal(html){stopYT();modal.className="modal";modal.style.removeProperty("--go");modal.style.removeProperty("--pd");modal.innerHTML='<button class="x" data-close aria-label="閉じる">×</button>'+html;ov.hidden=false;modal.querySelector(".x").focus()}
 function closeModal(){if(modalLock)return;stopYT();mdResume();ov.hidden=true;modal.innerHTML="";renderAll()}
 function detail(id){
   const s=byId[id],o=S.owned[id];if(!o)return;
@@ -3647,12 +3655,16 @@ function detail(id){
   <div class="sim">${sims.length?sims.map(([x])=>`<button data-open="${x.id}">${no(x.id)} ${esc(x.t)}<small>${why(s,x)}</small></button>`).join(""):'<span class="note">図鑑の曲が増えると表示されます</span>'}</div></div>
   ${relatedHTML(s)}`);
 }
+// 入手演出のランク：★7以上=3（金）、★5〜6=2（紫）、それ以外=1
+function rvTier(s){const n=stars(base(s));return n==null?1:n>=7?3:n>=5?2:1}
+function rvDeco(t,dup){modal.classList.add("rvm","t"+(dup?1:t));const go=dup||t===1?.35:t===2?.6:.9;modal.style.setProperty("--go",go+"s");modal.style.setProperty("--pd",(go+.2)+"s")}
 function reveal(s,dup,via,seed){
   openModal(`<div class="reveal">
-   <div class="cap" aria-hidden="true"><span class="t"></span><span class="b"></span></div>
+   <div class="rvfx" aria-hidden="true"><i class="rays"></i><i class="burst"></i><i class="gem"></i></div>
    <div class="pop reveal">
+     <span class="rvrar">${["","","RARE","SUPER RARE"][rvTier(s)]||"TRACK"}</span>
      ${dup?'<span class="tag">かぶり！ 欠片 +1</span>':'<span class="tag">図鑑に新登録</span>'}
-     <span class="no" style="font-family:'Dela Gothic One';color:var(--pink)">${no(s.id)}${via?" ・ 交換":""}</span>
+     <span class="no">${no(s.id)}${via?" ・ 交換":""}</span>
      ${thumb(s)}<h2 style="padding:0">${esc(s.t)}</h2>
      <span>${esc(s.p)}${feat(s)}</span>
      ${starHTML(s,"stars")}
@@ -3661,6 +3673,7 @@ function reveal(s,dup,via,seed){
      ${framed?`<p class="note">${hasSabi(s)?"サビから再生":"サビ付近（目安）から再生"}</p>`:""}
      <div class="btns" style="justify-content:center"><button class="btn pk" data-open="${s.id}">詳しく見る</button>${S.coins>0&&!via?'<button class="btn" data-again>もう1回まわす</button>':""}</div>
    </div></div>`);
+  rvDeco(rvTier(s),dup);
   if(!framed)playIn($("#yslot"),s,"sabi");
 }
 
@@ -3668,12 +3681,13 @@ function reveal(s,dup,via,seed){
 // 10連で最初に流す曲：NEWのうち★（再生数）がいちばん高い曲
 const pick10=res=>{let b=-1,bi=0;res.forEach((x,i)=>{const v=(x.dup?0:1e12)+(base(x.s)||0);if(v>b){b=v;bi=i}});return bi};
 function reveal10(res){
-  const nw=res.filter(x=>!x.dup).length,fr=res.length-nw;
+  const nw=res.filter(x=>!x.dup).length,fr=res.length-nw;const tmax=Math.max(...res.map(x=>x.dup?1:rvTier(x.s)));
   const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
   openModal(`<div class="reveal"><span class="tag">10連ガチャ</span><h2 style="padding:0">新登録 ${nw}曲${fr?` ・ 欠片 +${fr}`:""}</h2>
-   <div class="ten-grid">${res.map((x,i)=>`<button class="tcap" data-open="${x.s.id}" style="animation-delay:${reduce?0:i*.18}s">${thumb(x.s)}<span class="tg${x.dup?" d":""}">${x.dup?"かぶり":"NEW"}</span>${x.seed?`<small class="rec">♡「${esc(x.seed.t)}」寄り</small>`:""}<b>${esc(x.s.t)}</b><small>${no(x.s.id)} ・ ${esc(x.s.p)}</small></button>`).join("")}</div>
+   <div class="ten-grid">${res.map((x,i)=>`<button class="tcap${!x.dup&&rvTier(x.s)===3?" hi":""}" data-open="${x.s.id}" style="animation-delay:${reduce?0:i*.18}s">${thumb(x.s)}<span class="tg${x.dup?" d":""}">${x.dup?"かぶり":"NEW"}</span>${x.seed?`<small class="rec">♡「${esc(x.seed.t)}」寄り</small>`:""}<b>${esc(x.s.t)}</b><small>${no(x.s.id)} ・ ${esc(x.s.p)}</small></button>`).join("")}</div>
    ${framed?'<p class="note">曲を押すと詳しく見られます。サビは各曲の詳細から聴けます。</p>':`<div class="yslot" id="yslot"></div><div class="ychips">${res.map((x,i)=>`<button data-s10="${x.s.id}"${i===pick10(res)?' class="on"':""}>♪ ${esc(x.s.t)}</button>`).join("")}</div><p class="note">曲名を押すとサビを切り替え、ジャケットを押すと詳しく見られます。</p>`}
    <div class="btns" style="justify-content:center">${S.coins>=10?'<button class="btn pk" data-again10>もう1回10連</button>':""}<button class="btn" data-close>閉じる</button></div></div>`);
+  modal.classList.add("rvm","t"+tmax);
   if(!framed)playIn($("#yslot"),res[pick10(res)].s,"sabi");
 }
 function pull10(){
@@ -3899,7 +3913,7 @@ function trade(id){
   openModal(`<h2>${no(id)} と交換しますか？</h2><p>ボカロP：${esc(s.p)}<br>欠片を3個使います（残り ${S.frags-3}個）。</p><div class="btns"><button class="btn pk" data-dotrade="${id}">交換する</button><button class="btn" data-close>やめる</button></div>`);
 }
 function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>e.hidden=true,3200)}
-function show(v){if(v!=="quiz"){QSV=false;stopYT("x2");stopYT("x3")}if(v!=="quiz"&&Q){clearInterval(Q.t);Q=null}if(v!=="quiz"&&QX){clearInterval(QX.ti);QX=null;stopYT();mdResume()}document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="v-"+v);renderAll()}
+function show(v){document.body.classList.toggle("inquiz",v==="quiz");if(v!=="quiz"){QSV=false;stopYT("x2");stopYT("x3")}if(v!=="quiz"&&Q){clearInterval(Q.t);Q=null}if(v!=="quiz"&&QX){clearInterval(QX.ti);QX=null;stopYT();mdResume()}document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="v-"+v);renderAll()}
 
 document.addEventListener("click",e=>{
   const t=e.target.closest("button,[data-open]");if(!t)return;
@@ -6830,5 +6844,163 @@ renderAll();
 syncTime().then(claim);
 }
 </script>
+<script>
+// 正解・不正解の判定表示（PERFECT / MISS）
+(function(){const q=document.getElementById("quiz");if(!q)return;let tm=0,lastB=null;q.addEventListener("click",e=>{const b=e.target.closest(".qopts button");if(b)lastB=b},true);
+function chk(){tm=0;q.querySelectorAll(".qopts").forEach(o=>{if(o.dataset.jd)return;const ok=o.querySelector("button.ok");if(!ok)return;o.dataset.jd="1";if(!lastB||!o.contains(lastB))return;const ng=!lastB.classList.contains("ok");lastB=null;
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  document.querySelectorAll(".jdg").forEach(x=>x.remove());const d=document.createElement("div");d.className="jdg"+(ng?" miss":"");d.setAttribute("aria-hidden","true");
+  const cb=q.querySelector(".qcombo");d.innerHTML=ng?"MISS":"PERFECT"+(cb&&!ng?`<small>${cb.textContent.replace(/[^0-9]/g,"")||""} COMBO</small>`:"");
+  if(d.querySelector("small")&&!d.querySelector("small").textContent.trim().replace("COMBO",""))d.querySelector("small").remove();
+  document.body.appendChild(d);setTimeout(()=>d.remove(),950)})}
+new MutationObserver(()=>{if(!tm)tm=setTimeout(chk,30)}).observe(q,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]})})();
+</script>
+<style id="rgTheme">
+/* ===== 音ゲー風テーマ（光＝ガチャ・図鑑／闇＝ゲーム中） ===== */
+:root{--bg:light-dark(#ece7ff,#120a26);--deep:light-dark(#2a2550,#0b0618);--panel:light-dark(#ffffffe6,#1c1340f0);--soft:light-dark(#f0ecff,#2a1f55);--ink:light-dark(#221d40,#efeaff);--sub:light-dark(#4f4880,#b6abe8);--pink:light-dark(#6b57e0,#7b4dff);--yel:#ffd36b;--line:light-dark(#d6cdfb,#3d2f7a);--acc:light-dark(#5b47d6,#b9a2ff);--acc2:#c06bff;--glass:light-dark(#ffffffc4,#0b0618cc);--cut:12px}
+body.inquiz{color-scheme:dark}
+:root[data-theme=light] body.inquiz{color-scheme:dark}
+body{background:linear-gradient(180deg,light-dark(#e3dcff,#0d0720) 0%,light-dark(#f3f0ff,#1a0f3a) 55%,light-dark(#ffffff,#2a0f3a) 100%) fixed;background-color:var(--bg)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:light-dark(.55,.4);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cg stroke='%238a78e8' stroke-width='1.2' fill='none'%3E%3Cpath d='M500 360L-300 1000M500 360L100 1000M500 360L500 1000M500 360L900 1000M500 360L1300 1000'/%3E%3Cpath d='M0 640H1000M0 760H1000M0 900H1000' opacity='.5'/%3E%3Cpath d='M-50 560L500 120L1050 560M-50 680L500 240L1050 680' opacity='.6'/%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='120' cy='140' r='2'/%3E%3Ccircle cx='860' cy='90' r='1.6'/%3E%3Ccircle cx='760' cy='260' r='2.2'/%3E%3Ccircle cx='230' cy='300' r='1.4'/%3E%3Ccircle cx='640' cy='60' r='1.2'/%3E%3C/g%3E%3C/svg%3E") center/cover no-repeat}
+h1,h2,h3,.dg{font-family:"Zen Kaku Gothic New",sans-serif;font-weight:900;letter-spacing:.04em;line-height:1.2}
+.no,.card .no,.modal .no,.pct,.vs,.ph,.stamp,.qbar b,.qsn,.skres b,.nendate,.hv,.chip span{font-family:"Exo 2","Zen Kaku Gothic New",sans-serif!important;font-weight:700;letter-spacing:.06em}
+.card .no,.modal .no,.pct,.vs,.lore h3,.lcard h3,.hv,.nendate,.skres b,.vjump small,.qcb,.tcap .rec,.vsn.p1,.sedit .set{color:var(--acc)!important}
+button{border-radius:4px}
+/* 上の帯：ガラス */
+header{background:var(--glass);color:var(--ink);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header h1{letter-spacing:.08em}header h1 b{color:var(--acc)}
+header h1::before{content:"";display:inline-block;width:.62em;height:.62em;margin-right:.45em;transform:rotate(45deg) translateY(-.08em);background:linear-gradient(135deg,#fff,#9c8ff0 55%,#6b57e0);box-shadow:0 0 12px #9c8ff0}
+.chip{background:light-dark(#ffffffcc,#ffffff10);border:1px solid var(--line);color:var(--ink);clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);border-radius:0;padding:6px 18px}
+.chip i{border-radius:0;transform:rotate(45deg) scale(.8);background:linear-gradient(135deg,#fff3c4,#ffc75a);box-shadow:none}
+.chip i.fr{background:linear-gradient(135deg,#e4d9ff,#7b4dff)}
+.lvc{background:linear-gradient(90deg,#ffc75a,#ffe7a8)!important;color:#3a2800!important;border:0!important}
+nav{background:var(--glass);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:0;border-bottom:1px solid var(--line)}
+nav button{color:var(--sub);border-radius:0;position:relative;letter-spacing:.06em}
+nav button[aria-selected=true]{background:transparent;color:var(--acc)}
+nav button[aria-selected=true]::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:3px;background:linear-gradient(90deg,#6b57e0,#c06bff);box-shadow:0 0 10px #9c8ff0}
+/* 見出し */
+.head,:root[data-theme=light] .head{color:var(--ink)}
+.head h2{position:relative;padding-left:.9em}
+.head h2::before{content:"";position:absolute;left:0;top:.28em;width:.5em;height:.5em;transform:rotate(45deg);background:linear-gradient(135deg,#9c8ff0,#6b57e0)}
+.head p{color:var(--sub);opacity:1}
+.pg,.dxn{color:var(--ink)!important}
+/* パネル・カード：角を斜めに落とす */
+.side,.quiz,.card,.prow,.tradeTop,.lcard,.empty,.dxbar,.modal,.mdbox{border-radius:0;clip-path:polygon(var(--cut) 0,100% 0,100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,0 100%,0 var(--cut))}
+.side,.quiz,.prow,.tradeTop,.lcard,.empty,.dxbar{border:1px solid var(--line)}
+.side,.quiz{--cut:22px}
+.card{--cut:10px;border:1px solid var(--line)}
+.card:hover{border-color:var(--pink);box-shadow:inset 0 0 0 1px var(--pink),0 0 18px light-dark(#9c8ff066,#7b4dff55)}
+.card:focus-visible,.side :focus-visible{outline-offset:-4px}
+.card.locked{background:light-dark(#f4f1ffb3,#1a1238cc)}
+.thumb,.ph,.tcap .thumb,.tcap .ph,.othumb img,.qpic,.yslot .yfr,.yslot iframe,.player,.ycover,.ishcard img,.nencard img,.gpic img,.stile img{border-radius:2px!important}
+.ph{background:linear-gradient(135deg,#3b2a86,#7a5ad8)!important}
+.ycover{background:radial-gradient(circle at 50% 45%,#7b4dff 0%,#2a1660 55%,#0d0820 100%)!important}
+.yband{background:#120a26;border-radius:2px 2px 0 0}
+.meter,.cbar,.qsbar,.sedit .prog{border-radius:0;height:8px}
+.meter span,.cbar span,.sedit .prog span{background:linear-gradient(90deg,#6b57e0,#c06bff)}
+.btn{border-radius:0;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);padding:0 22px;letter-spacing:.04em}
+.btn.pk{background:linear-gradient(90deg,#6b57e0,#7d5ee8)}
+.btn:active,.big:active{filter:brightness(1.15)}
+/* 大きいボタン */
+.big,.gpane[data-pane=pick] .big:not(.ten),.gpane[data-pane=sel] .big{border-radius:0;box-shadow:none;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);padding:16px 30px;letter-spacing:.1em;background:linear-gradient(90deg,#6b57e0,#7d5ee8);position:relative;overflow:hidden}
+.big::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent,#ffffff66,transparent);transform:translateX(-120%);animation:bshine 4s ease-in-out infinite;will-change:transform;pointer-events:none}
+@keyframes bshine{0%,55%{transform:translateX(-120%)}100%{transform:translateX(330%)}}
+.big:active{transform:none;box-shadow:none}
+.big:disabled{background:light-dark(#b9b3d6,#3a3360);box-shadow:none}.big:disabled::after{display:none}
+.big.ten{background:linear-gradient(90deg,#ffc75a,#ffe7a8);color:#3a2800;box-shadow:none}
+.gpane[data-pane=pick] .big:not(.ten){background:linear-gradient(90deg,#e08a10,#ffc75a);color:#2a1b00}
+.gpane[data-pane=sel] .big{background:linear-gradient(90deg,#3d6be0,#5b84f0)}
+.gpane[data-pane=beg] .big{background:linear-gradient(90deg,#1f9a7a,#4fd1ae);color:#04261d}
+/* ガチャの種類タブ */
+.gtabs{background:light-dark(#ffffff99,#0b061899);border:1px solid var(--line);border-radius:0;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.gtabs button{border-radius:0;color:var(--sub);clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.gtabs button.on{box-shadow:none}.gtabs button.on[data-gm=normal]{background:#6b57e0}.gtabs button.on[data-gm=pick]{background:#a85f00}.gtabs button.on[data-gm=sel]{background:#3d6be0}.gtabs button.on[data-gm=beg]{background:#16866a;color:#fff}
+.gpane{border:1px solid #6b57e0;border-radius:0;background:light-dark(#f6f3ffcc,#120a2699)}.gpane[data-pane=pick]{border-color:#d97f00}.gpane[data-pane=sel]{border-color:#3d6be0}.gpane[data-pane=beg]{border-color:#16866a}
+.gnow{border-radius:0;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);background:#6b57e0;padding:3px 16px}.gpane[data-pane=pick] .gnow{background:#9a5800}.gpane[data-pane=sel] .gnow{background:#3d6be0}.gpane[data-pane=beg] .gnow{background:#16866a}
+.times div{border-radius:0;background:var(--soft)}.times .now{outline:2px solid var(--pink);box-shadow:0 0 14px light-dark(#9c8ff066,#7b4dff66)}
+.recrow .btn.on{background:#6b57e0}
+/* クリスタル */
+.machine{filter:none;max-width:420px;animation:cfloat 3.4s ease-in-out infinite alternate;will-change:transform}
+#handle{transform-origin:200px 230px;transition:transform 1s cubic-bezier(.3,1.4,.4,1)}
+.spin #handle{transform:rotate(180deg)}
+.cgem{transform-origin:200px 230px}
+@keyframes cfloat{from{transform:translateY(8px)}to{transform:translateY(-8px)}}
+.spin .cgem{animation:cpulse .55s ease-in-out 2}
+@keyframes cpulse{50%{transform:scale(1.08);filter:brightness(1.4)}}
+.spin #drop{animation:cflash 1s ease-out both}
+@keyframes cflash{from{opacity:0;transform:scale(.6)}40%{opacity:1}to{opacity:0;transform:scale(1.25)}}
+#drop{transform-origin:200px 230px}
+/* モーダル */
+.ov{background:light-dark(#1a1240cc,#05030cdd)}
+.modal{--cut:20px;border:1px solid var(--line)}
+.x{border-radius:0;background:transparent;color:var(--ink)}
+.meta div,.lore,.recbox,.lrbox,.rcol,.bgcard,.hcard,.ishcard,.nencard,.tcap,.spc,.stile,.ishlog>div,.skres>div{border-radius:2px}
+.lore{border-left:3px solid var(--pink)}
+.tag{border-radius:0;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);padding:2px 18px;background:linear-gradient(90deg,#ffc75a,#ffe7a8);letter-spacing:.08em}
+.stars{color:#e8a800;text-shadow:0 0 8px #ffd36b88}
+.mtag{background:var(--soft);color:var(--ink);border-radius:0}.mtag:hover{background:#6b57e0;color:#fff}
+.ychips button,.mdlist button,.vjump a,.seg.mini button,.qset .seg button,.qschip{border-radius:0!important;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);padding-inline:16px!important}
+.ychips button.on,.mdlist button.on{background:linear-gradient(90deg,#6b57e0,#7d5ee8)}
+.seg{background:light-dark(#ffffffaa,#0b0618aa);border:1px solid var(--line);border-radius:0}.seg button{color:var(--sub);border-radius:0}.seg button[aria-pressed=true]{background:#6b57e0}
+.dsearch{background:light-dark(#fff,#1c1340);border:1px solid var(--line);border-radius:0}
+/* ===== 入手演出 ===== */
+.modal.rvm{background:radial-gradient(circle at 50% 30%,#4b33a8 0%,#1f1350 50%,#0d0820 100%);color:#fff;border-color:#6d5bc8;overflow-x:hidden}
+.modal.rvm .reveal{position:relative;z-index:1}
+.modal.rvm .note,.modal.rvm .reveal>span,.modal.rvm .pop>span:not(.tag):not(.no):not(.stars){color:#e8e1ff}
+.modal.rvm .no{color:#ffe3a0!important}
+.modal.rvm h2{color:#fff;text-shadow:0 0 16px #b48cff88}
+.modal.rvm .x{color:#fff}
+.modal.rvm .recbox{background:#ffffff14;color:#fff}
+.modal.rvm .btn{background:#ffffff1a;color:#fff;outline:1px solid #ffffff55;outline-offset:-1px}
+.modal.rvm .btn.pk{background:linear-gradient(90deg,#ffc75a,#ffe7a8);color:#2a1b00;outline:0}
+.modal.rvm .tcap{background:#ffffff12;color:#fff}.modal.rvm .tcap small{color:#d9d0ff}.modal.rvm .tcap .tg{background:#ffd36b;color:#2a1b00}.modal.rvm .tcap .tg.d{background:#ffffff30;color:#fff}
+.modal.rvm .ychips button{background:#ffffff16;color:#fff}
+.rvfx{position:relative;width:170px;height:170px;margin:4px auto -6px;display:grid;place-items:center}
+.rvfx .gem{width:96px;height:96px;transform:rotate(45deg);border:2px solid #fff;background:linear-gradient(135deg,#fff,#c4b6ff 55%,#7b4dff);box-shadow:0 0 40px #b48cff,inset 0 0 20px #fff;animation:gemIn .9s cubic-bezier(.3,1.6,.5,1) both,gemOut .35s ease-in forwards var(--go,.75s)}
+@keyframes gemIn{from{transform:rotate(45deg) scale(.2);opacity:0}to{transform:rotate(45deg) scale(1);opacity:1}}
+@keyframes gemOut{to{transform:rotate(225deg) scale(1.6);opacity:0}}
+.rvfx .burst{position:absolute;inset:-40px;border-radius:50%;background:radial-gradient(circle,#fff 0%,#e2d7ff 25%,transparent 62%);opacity:0;animation:burst .7s ease-out forwards var(--go,.75s)}
+@keyframes burst{0%{opacity:0;transform:scale(.3)}35%{opacity:1}100%{opacity:0;transform:scale(1.6)}}
+.rvfx .rays{position:absolute;left:50%;top:50%;width:760px;height:760px;margin:-380px 0 0 -380px;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg,#ffe3a033 0deg 7deg,transparent 7deg 30deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 65%);mask:radial-gradient(circle,#000 10%,transparent 65%);animation:raysIn .6s ease-out forwards var(--go,.75s),raysSpin 24s linear infinite;will-change:transform,opacity}
+@keyframes raysIn{to{opacity:1}}
+@keyframes raysSpin{to{transform:rotate(360deg)}}
+.rvm.t1 .rvfx .rays{display:none}
+.rvm.t2 .rvfx .rays{background:repeating-conic-gradient(from 0deg,#c9b2ff2e 0deg 6deg,transparent 6deg 30deg)}
+.rvm.t3 .rvfx .gem{background:linear-gradient(135deg,#fff8dd,#ffd36b 50%,#e08a10);box-shadow:0 0 50px #ffd36b,inset 0 0 20px #fff}
+.rvm.t3{background:radial-gradient(circle at 50% 30%,#6a4ab8 0%,#2a1653 50%,#0d0820 100%)}
+.rvm.t3 h2{text-shadow:0 0 18px #ffd36baa}
+.rvm .pop{animation:cardIn .6s cubic-bezier(.2,1.5,.4,1) both;animation-delay:var(--pd,1.1s)}
+@keyframes cardIn{from{transform:translateY(24px) scale(.85);opacity:0}to{transform:none;opacity:1}}
+.rvm .pop .thumb,.rvm .pop .ph{max-width:420px;outline:2px solid #ffe3a0;outline-offset:3px;box-shadow:0 0 30px #b48cff66}
+.rvm.t1 .pop .thumb,.rvm.t1 .pop .ph{outline-color:#c9bff5}
+.rvm.t2 .pop .thumb,.rvm.t2 .pop .ph{outline-color:#c06bff}
+.rvrar{font-family:"Exo 2",sans-serif;font-weight:700;letter-spacing:.5em;font-size:12px;color:#ffe3a0;margin-right:-.5em}
+.rvm.t2 .rvrar{color:#dcc8ff}.rvm.t1 .rvrar{color:#d9d0ff}
+.rvm .tcap{animation:cardIn .5s cubic-bezier(.2,1.5,.4,1) both}
+.rvm .tcap.hi{outline:2px solid #ffd36b;box-shadow:0 0 18px #ffd36b88}
+/* ===== ゲーム中 ===== */
+body.inquiz .head h2::before{background:linear-gradient(135deg,#c06bff,#7b4dff);box-shadow:0 0 10px #7b4dff}
+.quiz{background:light-dark(#ffffffe6,#160d33e6)}
+.qbar{font-family:"Exo 2","Zen Kaku Gothic New",sans-serif;letter-spacing:.04em}
+.qbar b{font-size:1.15em}
+.qopts button,.qbuzz{border-radius:0;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);padding-inline:24px;border:0;background:light-dark(#f0ecff,#ffffff10);box-shadow:inset 0 0 0 1px var(--line);transition:background .15s,transform .08s}
+.qopts.thumbs button{clip-path:none;border-radius:2px;padding:4px}
+.qopts button:hover{background:light-dark(#e4ddff,#ffffff1c)}
+.qopts button:active{transform:scale(.98)}
+.qopts button.ok{background:linear-gradient(90deg,#0b6e53,#0e7f60);color:#fff;box-shadow:0 0 18px #3fcfa577}
+.qopts button.ng{background:linear-gradient(90deg,#b0213f,#c62f57);color:#fff}
+.qopts button.sel{outline:0;box-shadow:inset 0 0 0 3px #ffd36b;background:light-dark(#fff6d0,#ffd36b22)}
+.qcombo{border-radius:0;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);background:linear-gradient(90deg,#ff6bd6,#c06bff);color:#1f0830;font-family:"Exo 2",sans-serif;letter-spacing:.08em;padding:1px 14px}
+.boss{border-radius:0}
+.vsb{border-radius:0;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%)}
+.jdg{position:fixed;left:50%;top:38%;z-index:30;pointer-events:none;translate:-50% -50%;font-family:"Exo 2",sans-serif;font-weight:800;font-size:clamp(34px,9vw,64px);letter-spacing:.25em;margin-right:-.25em;color:#fff;text-shadow:0 0 22px #b48cff,0 0 4px #fff;animation:jdg .9s ease-out forwards;white-space:nowrap}
+.jdg.miss{text-shadow:0 0 22px #ff5c8a,0 0 4px #fff;color:#ffe2ea}
+.jdg small{display:block;text-align:center;font-size:.32em;letter-spacing:.2em;color:#ffb3ec;text-shadow:none}
+@keyframes jdg{0%{opacity:0;transform:scale(1.5);letter-spacing:.6em}18%{opacity:1;transform:scale(1);letter-spacing:.25em}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){body::before{opacity:.3}.jdg{display:none}}
+.btn:focus-visible,.big:focus-visible,.qopts button:focus-visible,.gtabs button:focus-visible,.ychips button:focus-visible,.mdlist button:focus-visible,.seg button:focus-visible,.card:focus-visible,.vsb:focus-visible,.qbuzz:focus-visible{outline-offset:-5px}
+@media (orientation:landscape) and (max-height:540px){body .stage{align-items:start}body .machine{position:sticky;top:56px;max-height:calc(100dvh - 70px);width:auto;max-width:100%}
+body .rvfx{width:80px;height:80px;margin:-6px auto -22px}body .rvfx .gem{width:50px;height:50px}body .rvm .pop .thumb,body .rvm .pop .ph{max-width:min(380px,calc((100dvh - 150px)*16/9))}}
+</style>
 </body>
 </html>
