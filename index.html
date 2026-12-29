@@ -27,6 +27,22 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--yel);outline-offset
 .lmorebox{border-left:3px solid var(--pink);padding-left:12px;margin-top:8px}
 .lmorebox h4{margin-top:12px}
 </style>
+
+<style>
+/* スマホ：ダブルタップ拡大の待ち時間をなくし、画面外のカードは描かない */
+html{touch-action:manipulation}
+.grid>.card{content-visibility:auto;contain-intrinsic-size:auto 230px}
+/* 横向きのスマホ：上の帯をコンパクトにして、動画も画面に収める */
+@media (orientation:landscape) and (max-height:540px){
+  body header .wrap{padding-block:4px;gap:4px 14px;flex-wrap:nowrap}
+  body header h1{font-size:17px;flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  body .wallet{gap:6px;flex-wrap:nowrap;margin-left:auto}body .chip{padding:2px 10px;font-size:13px;white-space:nowrap}
+  body nav .wrap{padding-block:3px}body nav button{min-height:32px;padding:0 12px;font-size:14px}
+  body .yslot{max-width:min(420px,calc((100dvh - 110px)*16/9))}
+  body .modal{max-height:calc(100dvh - 12px);padding:16px;gap:10px}
+  body .modal h2{font-size:clamp(20px,4vw,28px)}
+}
+</style>
 </head>
 <body>
 
@@ -3309,7 +3325,76 @@ function loadYT(){
   });
   return ytReady;
 }
-function stopYT(ch="main"){const c=CH[ch];try{lisRecord(c.st)}catch(_){}try{c.p&&c.p.destroy()}catch(e){}c.p=null;c.st=null;if(!CH.main.p&&!CH.md.p){clearInterval(yTimer);yTimer=0}}
+// ---- 使い回すプレイヤー：スマホは新しい動画枠ごとにタップが必要なので、チャンネルごとに枠を1つだけ作って中身だけ入れ替える ----
+const PHS={};
+const phGet=ch=>PHS[ch]||(PHS[ch]={host:null,p:null,ready:false,h:null,slot:null,raf:0,pend:null});
+// スクロールや画面の回転のときはすぐ位置を合わせる
+{let busy=0;const now=()=>{if(busy)return;busy=1;requestAnimationFrame(()=>{busy=0;for(const ch in PHS){const P=PHS[ch];if(P&&P.slot&&P.host&&CH[ch]&&CH[ch].p===P.p){clearTimeout(P.raf);P.raf=0;phLoop(ch)}}})};
+ addEventListener("scroll",now,{capture:true,passive:true});addEventListener("resize",now);addEventListener("orientationchange",now)}
+function phShow(P,on){if(P.host)P.host.style.visibility=on?"visible":"hidden"}
+function phLoop(ch){const P=phGet(ch);P.raf=0;if(!P.host)return;const sl=P.slot;
+  if(!sl||CH[ch].p!==P.p){phShow(P,false);return}
+  if(!sl.isConnected){phShow(P,false);stopYT(ch);return}
+  const ph=sl.querySelector(".yfr"),w=sl.querySelector(".ywrap"),r=ph?ph.getBoundingClientRect():null;
+  if(!r||r.width<2||r.height<2){phShow(P,false);P.raf=setTimeout(()=>phLoop(ch),120);return}
+  let t=0,l=0,b=innerHeight,rr=innerWidth;
+  for(let e=sl.parentElement;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){const cs=getComputedStyle(e);if(/(auto|scroll|hidden|clip)/.test(cs.overflowY+" "+cs.overflowX)){const q=e.getBoundingClientRect();t=Math.max(t,q.top);l=Math.max(l,q.left);b=Math.min(b,q.bottom);rr=Math.min(rr,q.right)}}
+  const vx1=Math.max(r.left,l),vx2=Math.min(r.right,rr),vy1=Math.max(r.top,t),vy2=Math.min(r.bottom,b);
+  if(vx2-vx1<2||vy2-vy1<2){phShow(P,false);P.raf=setTimeout(()=>phLoop(ch),120);return}
+  // ほかの画面（モーダルなど）が上に重なっているときは隠す
+  P.host.style.pointerEvents="none";const hit=document.elementFromPoint((vx1+vx2)/2,(vy1+vy2)/2);P.host.style.pointerEvents="auto";
+  if(hit&&!sl.contains(hit)){phShow(P,false);P.raf=setTimeout(()=>phLoop(ch),120);return}
+  const H=P.host.style;H.left=r.left+"px";H.top=r.top+"px";H.width=r.width+"px";H.height=r.height+"px";
+  const band=w&&w.querySelector(".yband"),cov=w&&w.querySelector(".ycover");
+  const ct=Math.max(0,t-r.top)+(band?r.height*.24:0),cl=Math.max(0,l-r.left),cb=Math.max(0,r.bottom-b),cr=Math.max(0,r.right-rr);
+  H.clipPath=`inset(${ct}px ${cr}px ${cb}px ${cl}px round 14px)`;H.opacity=cov?"0":"1";
+  const f=P.host.querySelector("iframe");if(f)f.style.filter=w&&w.classList.contains("mgray")?"grayscale(1) blur(7px)":"";
+  phShow(P,true);P.raf=setTimeout(()=>phLoop(ch),120);
+}
+// 予備の枠（2つ目のプレイヤー）：次の曲の先読みと、ひとつ前の動画の保持に使う。iPhoneは制限が強いので使わない
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let SPARE_OK=!IOS;
+const ACTIVE_CSS="position:fixed;z-index:9000;overflow:hidden;border-radius:14px;background:#000;visibility:hidden;left:0;top:0;width:10px;height:10px";
+const SPARE_CSS="position:fixed;z-index:-1;overflow:hidden;left:0;bottom:0;width:320px;height:180px;opacity:0;pointer-events:none;visibility:visible";
+function phMake(P,yt,start,css,extra){
+  const pv={autoplay:1,playsinline:1,start:Math.floor(start),rel:0,modestbranding:1,controls:1,iv_load_policy:3,enablejsapi:1,origin:location.origin,widget_referrer:location.href,...(extra||{})};
+  const ifr=document.createElement("iframe");
+  ifr.src=`https://www.youtube.com/embed/${yt}?`+new URLSearchParams(pv);
+  ifr.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
+  ifr.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; fullscreen");
+  ifr.setAttribute("allowfullscreen","");ifr.title="YouTube";
+  P.host=document.createElement("div");P.host.className="ythost";P.host.style.cssText=css;
+  ifr.style.cssText="width:100%;height:100%;border:0;display:block;aspect-ratio:auto";P.host.appendChild(ifr);document.body.appendChild(P.host);
+  P.yt=yt;
+  P.p=new YT.Player(ifr,{events:{
+    onReady:e=>{P.ready=true;if(P.pend){const q=P.pend;P.pend=null;try{e.target.loadVideoById(q)}catch(_){}P.yt=q.videoId;return}P.h&&P.h.onReady&&P.h.onReady(e)},
+    onStateChange:e=>{P.state=e.data;P.h&&P.h.onStateChange&&P.h.onStateChange(e)},
+    onError:e=>{P.h&&P.h.onError&&P.h.onError(e)}}});
+  return P.p;
+}
+function phSwap(){const A=PHS.main,B=phGet("spare");PHS.main=B;PHS.spare=A;
+  if(B.host)B.host.style.cssText=ACTIVE_CSS;
+  if(A&&A.host){try{A.p.pauseVideo();A.p.mute()}catch(_){}A.h=null;A.slot=null;if(A.raf){clearTimeout(A.raf);A.raf=0}A.host.style.cssText=SPARE_CSS}}
+// 予備の枠で再生が始まらないとき（端末の制限）は、元の枠に戻して読み込み直す
+function phWatch(P,s,st0,st){setTimeout(()=>{if(PHS.main!==P||st.started||st.adWait||P.state===1||P.state===3)return;
+  SPARE_OK=false;const h=P.h,sl=P.slot;phSwap();const Q=PHS.main;if(!Q.p)return;Q.h=h;Q.slot=sl;CH.main.p=Q.p;st.p=Q.p;
+  try{Q.p.unMute();Q.p.setPlaybackRate(1);Q.p.loadVideoById({videoId:s.yt,startSeconds:st0})}catch(_){}Q.yt=s.yt;if(!Q.raf)Q.raf=setTimeout(()=>phLoop("main"),0)},2500)}
+// 次に流す曲を、予備の枠で音を消して先に読み込んでおく（広告があれば、いまの問題のあいだに終わらせる）
+async function ytPrefetch(s,start){
+  if(!SPARE_OK||framed||location.protocol==="file:"||!s)return;
+  if(!(await loadYT()))return;
+  start=Math.floor(start||0);const A=PHS.main;if(A&&A.yt===s.yt)return;
+  const B=phGet("spare");if(B.p&&B.yt===s.yt)return;
+  B.h={onStateChange:e=>{if(e.data!==1)return;let c=0;try{c=e.target.getCurrentTime()||0}catch(_){}
+    if((start>4&&c>=start-4)||(start<=4&&c>=start+8)){try{e.target.pauseVideo()}catch(_){}}},onError:()=>{B.yt=null}};
+  if(!B.p){phMake(B,s.yt,start,SPARE_CSS,{mute:1});return}
+  if(!B.ready){B.pend={videoId:s.yt,startSeconds:start};B.yt=s.yt;return}
+  try{B.p.mute();B.p.loadVideoById({videoId:s.yt,startSeconds:start})}catch(_){}B.yt=s.yt;
+}
+function stopYT(ch="main"){const c=CH[ch];try{lisRecord(c.st)}catch(_){}const P=PHS[ch];
+  if(P&&c.p&&c.p===P.p){try{P.p.pauseVideo()}catch(_){}P.h=null;P.slot=null;P.pend=null;phShow(P,false)}
+  else{try{c.p&&c.p.destroy()}catch(e){}}
+  c.p=null;c.st=null;if(!CH.main.p&&!CH.md.p){clearInterval(yTimer);yTimer=0}}
 function mdPause(){const c=CH.md;if(c.p&&typeof MD!=="undefined"&&MD&&!MD.held){try{c.p.pauseVideo()}catch(_){}MD.held=true}}
 function mdResume(){const c=CH.md;if(c.p&&typeof MD!=="undefined"&&MD&&MD.held){MD.held=false;try{c.p.playVideo()}catch(_){}}}
 // slot: 再生枠 / mode: "sabi"（サビ30秒）or "full"（最初から）
@@ -3333,18 +3418,16 @@ async function playIn(slot,s,mode="sabi",opt={}){
   // YouTube はリクエスト元（Referer）が無い埋め込みを「エラー153」で拒否するため、
   // 参照元を必ず送る設定の iframe をこちらで作ってから API に渡す
   const pv={autoplay:1,playsinline:1,start:Math.floor(st.start),rel:0,modestbranding:1,controls:opt.noctl?0:1,disablekb:opt.noctl?1:0,fs:opt.noctl?0:1,iv_load_policy:3,enablejsapi:1,origin:location.origin,widget_referrer:location.href};
-  const ifr=document.createElement("iframe");
-  ifr.src=`https://www.youtube.com/embed/${s.yt}?`+new URLSearchParams(pv);
-  ifr.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
-  ifr.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; fullscreen");
-  ifr.setAttribute("allowfullscreen","");ifr.title="YouTube";ifr.width="100%";
-  slot.querySelector(".yfr").replaceWith(ifr);
-  const p=new YT.Player(ifr,{
-    events:{
+  let p;
+  const ev={
       onReady:e=>{if(opt.mute)try{e.target.mute()}catch(_){}try{e.target.playVideo()}catch(_){}setTimeout(()=>{if(!st.started&&slot.isConnected&&CH[ch].p===p)stat.textContent="▶ を押すと再生します"},1800)},
       onStateChange:e=>{
         opt.onState&&opt.onState(e.data);
         if(e.data===1){
+          // 広告中かどうか：サビなどの途中から流すとき、再生位置が大きく手前なら広告とみなす
+          if(!st.started){let ct=0;try{ct=e.target.getCurrentTime()||0}catch(_){}
+            if(st.start>4&&ct<st.start-4){if(!st.adWait){st.adWait=true;st.adT0=performance.now();stat.textContent="広告中…（終わると曲が始まります）";opt.onAd&&opt.onAd()}if(!yTimer)yTimer=setInterval(yTick,100);return}
+            if(st.adWait){st.adWait=false;if(!opt.quiet)stat.textContent=""}}
           const d=Math.round(e.target.getDuration()||0);
           if(d>0&&DUR[s.yt]!==d){DUR[s.yt]=d;try{localStorage.setItem("vpgg_dur",JSON.stringify(DUR))}catch(_){}}
           if(!st.adjusted){st.adjusted=true;const g=sabiGuess(d);if(Math.abs(g-st.start)>5){st.start=g;st.endAt=g+(opt.len||SABI_LEN);e.target.seekTo(g,true)}}
@@ -3356,10 +3439,47 @@ async function playIn(slot,s,mode="sabi",opt={}){
       },
       onError:e=>{const c=e.data;if(c===100||c===101||c===150)qMarkBad(s.yt,"v");if(CH[ch].p===p)stopYT(ch);
         slot.innerHTML=`<p class="note ystat">${c===153?"YouTubeがこのページからの再生を拒否しました（エラー153）。ページを再読み込みしても直らない場合はYouTubeで聴いてください。":c===101||c===150?"この曲は投稿者の設定で、ゲーム内では再生できません。":c===100?"動画が見つかりませんでした（非公開・削除の可能性）。":"再生できませんでした。"}</p><div class="btns" style="justify-content:center">${ytLink}</div>`;finish("error")}
-    }});
+    };
+  st.ev=ev;
+  const reuse=!opt.noctl&&!opt.mute;
+  let P=reuse?phGet(ch):null;
+  const st0=Math.floor(st.start);
+  const playHere=Q=>{p=Q.p;Q.h=ev;Q.slot=slot;try{p.unMute();p.setPlaybackRate(1)}catch(_){}};
+  const waitMsg=()=>setTimeout(()=>{if(!st.started&&!st.adWait&&slot.isConnected&&CH[ch].p===p)stat.textContent="▶ を押すと再生します"},1800);
+  const SP=ch==="main"&&SPARE_OK?PHS.spare:null;
+  if(P&&SP&&SP.p&&SP.ready&&SP.yt===s.yt&&!(P.ready&&P.yt===s.yt)){
+    // 先読みしておいた動画（またはひとつ前の動画）に切り替える
+    phSwap();P=PHS.main;playHere(P);try{p.seekTo(st0,true);p.playVideo()}catch(_){}phWatch(P,s,st0,st);waitMsg();
+  }else if(P&&P.p&&P.ready&&P.yt===s.yt){
+    // 同じ動画なら読み込み直さず、位置だけ合わせて流す
+    playHere(P);try{p.seekTo(st0,true);p.playVideo()}catch(_){}waitMsg();
+  }else if(P&&P.p&&P.ready&&SP&&SP.p&&SP.ready){
+    // 新しい動画は予備の枠に読み込んで入れ替える（いまの動画は予備として残す）
+    phSwap();P=PHS.main;playHere(P);try{p.loadVideoById({videoId:s.yt,startSeconds:st0})}catch(_){}P.yt=s.yt;phWatch(P,s,st0,st);waitMsg();
+  }else if(P&&P.p){
+    playHere(P);
+    if(P.ready){try{p.loadVideoById({videoId:s.yt,startSeconds:st0})}catch(_){}P.yt=s.yt;waitMsg()}
+    else{P.pend={videoId:s.yt,startSeconds:st0};P.yt=s.yt}
+  }else if(P){
+    P.h=ev;P.slot=slot;p=phMake(P,s.yt,st0,ACTIVE_CSS);
+    if(ch==="main"&&SPARE_OK&&!(PHS.spare&&PHS.spare.p)){const B=phGet("spare");B.h=null;phMake(B,s.yt,st0,SPARE_CSS,{mute:1,autoplay:0})}
+  }else{
+    const ifr=document.createElement("iframe");
+    ifr.src=`https://www.youtube.com/embed/${s.yt}?`+new URLSearchParams(pv);
+    ifr.setAttribute("referrerpolicy","strict-origin-when-cross-origin");
+    ifr.setAttribute("allow","autoplay; encrypted-media; picture-in-picture; fullscreen");
+    ifr.setAttribute("allowfullscreen","");ifr.title="YouTube";ifr.width="100%";
+    slot.querySelector(".yfr").replaceWith(ifr);p=new YT.Player(ifr,{events:ev});
+  }
+  {const PP=reuse?PHS[ch]:null;if(PP&&!PP.raf)PP.raf=setTimeout(()=>phLoop(ch),0)}
   CH[ch].p=p;CH[ch].st=st;st.p=p;
 }
-function yTick(){for(const ch in CH){const st=CH[ch].st;if(!st||!st.p)continue;try{const c=st.p.getCurrentTime();if(c>(st.maxT||0)&&c-(st.maxT||c)<3)st.maxT=c;else if(!st.maxT)st.maxT=c;st.opt.onTime&&st.opt.onTime(c);
+function yTick(){for(const ch in CH){const st=CH[ch].st;if(!st||!st.p)continue;
+  if(st.adWait){try{const c=st.p.getCurrentTime()||0,ps=st.p.getPlayerState();
+      // 広告が終わって本編が始まった／長すぎるときは本編が最初から流れているとみなしてサビへ移る
+      if(ps===1&&c>=st.start-4){st.ev&&st.ev.onStateChange({target:st.p,data:1})}
+      else if(ps===1&&performance.now()-st.adT0>40000){st.adWait=false;st.p.seekTo(st.start,true)}}catch(_){}continue}
+  try{const c=st.p.getCurrentTime();if(c>(st.maxT||0)&&c-(st.maxT||c)<3)st.maxT=c;else if(!st.maxT)st.maxT=c;st.opt.onTime&&st.opt.onTime(c);
   if(c>=st.endAt){st.p.pauseVideo();st.endAt=Infinity;if(!st.opt.quiet){st.stat.textContent=st.mode==="sabi"?"サビ再生おわり（もう一度聴くときは ▶）":"再生おわり";if(st.mode==="sabi"&&typeof listenXP==="function")listenXP()}
     if(!st.ended){st.ended=true;st.opt.onEnd&&st.opt.onEnd("seg")}}}catch(_){}}}
 // いまのプレイヤー（main）で区間を再生し直す（クイズ用）
@@ -3485,7 +3605,13 @@ function renderTrade(){
   const un=SONGS.filter(s=>!S.owned[s.id]);
   $("#tradeGrid").innerHTML=un.length?un.map(s=>`<button class="card slot" data-trade="${s.id}" ${ok?"":"disabled"}><span class="no">${no(s.id)}</span><h3>？？？</h3><span class="p">ボカロP：${esc(s.p)}</span></button>`).join(""):'<div class="empty">図鑑はすべて埋まっています。</div>';
 }
-function renderAll(){renderTop();renderLv();const sd=$("#shareDex");if(sd)sd.hidden=framed;renderGachaExtra();renderDex();renderFav();renderProd();$("#compat").innerHTML=diagCardHTML()+compatHTML();renderTrade();renderQuiz();renderListen();prodNotice()}
+// いま表示している画面だけを描き直す（ほかの画面は開いたときに描く）。スマホでボタンの反応が遅くならないように
+function curView(){const v=document.querySelector(".view:not([hidden])");return v?v.id.slice(2):"gacha"}
+function renderAll(){renderTop();renderLv();const sd=$("#shareDex");if(sd)sd.hidden=framed;renderGachaExtra();
+  const v=curView();
+  if(v==="dex")renderDex();else if(v==="fav")renderFav();else if(v==="prod"){renderProd();$("#compat").innerHTML=diagCardHTML()+compatHTML()}
+  else if(v==="trade")renderTrade();else if(v==="quiz")renderQuiz();else if(v==="listen")renderListen();
+  prodNotice()}
 
 // ===== モーダル =====
 const ov=$("#ov"),modal=$("#modal");
@@ -3929,6 +4055,8 @@ function renderGachaExtra(){
 }
 
 // ---------- セーブ（引き継ぎコード） ----------
+// GitHub Pages版：ブラウザに「この保存データは消さないで」と頼む（容量不足などで自動削除されにくくなる）
+try{if(!framed&&navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(v=>v||navigator.storage.persist()).catch(()=>{})}catch(_){}
 const b64e=t=>btoa(unescape(encodeURIComponent(t))),b64d=t=>decodeURIComponent(escape(atob(t)));
 function saveCode(){save();return"VGG1-"+b64e(JSON.stringify({s:localStorage.getItem(KEY),d:DUR,t:Date.now()}))}
 function saveOut(){
@@ -5510,8 +5638,10 @@ function qxNext(){
     if(QX.bt==="x2")QX.rate=2;
     playIn(slot,ans,"sabi",{len:30,cover:true,quiet:true,start:hasSabi(ans)?sabiAt(ans):undefined,onStart:()=>{if(QX&&QX.rate!==1)try{CH.main.p.setPlaybackRate(QX.rate)}catch(_){}qxTimer()},
       onState:d=>{if(!QX||QX.list[QX.i]!==ans)return;if(d===1)qxResume();else if(d===2||d===3||d===0)qxPause()},onEnd:r=>{qxPause();qxErr(r,ans,x=>{if(x==="error"&&QX&&!QX.lock){qxOptsOn(true);$("#qxCtl").innerHTML=""}})}});
-    setTimeout(()=>{if(QX&&!QX.t0&&!QX.lock&&QX.list[QX.i]===ans)$("#qhint").textContent="動画をタップして再生すると、カウントが始まります"},4000);
+    setTimeout(()=>{if(QX&&!QX.t0&&!QX.lock&&QX.list[QX.i]===ans)$("#qhint").textContent=CH.main.st&&CH.main.st.adWait?"広告が終わると曲が始まり、カウントも始まります":"動画をタップして再生すると、カウントが始まります"},4000);
   }
+  // 次の問題の曲を先読みしておく
+  if(QX.m!=="mv"&&!QX.over&&QX.i+1<qCnt()){if(!QX.list[QX.i+1])QX.list.push(qDraw1());const nx=QX.list[QX.i+1];if(nx)setTimeout(()=>{if(QX&&QX.list[QX.i+1]===nx)ytPrefetch(nx,QX.m==="intro"?introAt(nx):sabiAt(nx))},1500)}
 }
 const INTRO_ST=[1,3,5];
 function qxIntroCtl(){if(!QX||QX.lock)return;const n=QX.stage;qxOptsOn(true);if(QX.boss){$("#qhint").textContent="答えを選んでください（ボスは聴き直しなし）";return}
@@ -6038,8 +6168,15 @@ function loreMask(txt,s){
 function loreClean(txt,s){
   const T=normQ(s.t),subs=new Set();for(let n=Math.min(3,T.length);n<=T.length;n++)for(let i=0;i+n<=T.length;i++)subs.add(T.slice(i,i+n));
   const ss=String(txt||"").split(/(?<=。)/).filter(x=>x.trim());
-  return ss.filter(x=>!/題名|タイトル/.test(x)&&![...subs].some(u=>u.length>=Math.min(3,T.length)&&normQ(x).includes(u))).map(x=>loreMask(x,s))}
-function loreHints(s){
+  const mn=Math.min(3,T.length),sub=[...subs].filter(u=>u.length>=mn);
+  return ss.filter(x=>{if(/題名|タイトル/.test(x))return false;const nx=normQ(x);return !sub.some(u=>nx.includes(u))}).map(x=>loreMask(x,s))}
+// 考察ヒントは作るのに時間がかかるので、曲ごとに覚えておく
+const LH_MEMO=new Map();
+function loreHints(s){const x0=LORE[s.yt];const m=LH_MEMO.get(s.yt);if(m&&m.src===x0)return m.v;const v=loreHints0(s);LH_MEMO.set(s.yt,{src:x0,v});return v}
+// 起動後の空き時間に、考察ヒントを少しずつ作っておく（ゲーム画面を開いたときに待たないように）
+setTimeout(()=>{let i=0;const ric=window.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>8}),50));
+  const step=d=>{const t0=performance.now();while(i<SONGS.length&&performance.now()-t0<8){const s=SONGS[i++];try{if(LORE[s.yt]){loreOK(s);loreHints(s)}}catch(_){}}if(i<SONGS.length)ric(step)};ric(step)},3000);
+function loreHints0(s){
   const x=LORE[s.yt],ss=loreClean(x[0],s);let a,b;
   if(ss.length>=2){a=ss[0];b=ss.slice(1).join("")}
   else{const sh=ss[0]||"",m=sh.indexOf("、",Math.floor(sh.length*.4));a=m>0?sh.slice(0,m+1):sh;b=m>0?sh.slice(m+1):""}

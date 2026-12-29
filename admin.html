@@ -144,7 +144,8 @@ function showPlayer(i){
   const el=$("#detail");el.hidden=false;
   el.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(pname(r))}</h2><button id="closeD">閉じる</button></div>
    <p class="note">最後に送られた日時：${esc(new Date(r.updated_at).toLocaleString("ja-JP"))}　図鑑 ${own.length}/${SONGS.length}曲　ガチャ ${+d.pulls||0}回　コイン ${+d.coins||0}枚　欠片 ${+d.frags||0}個</p>
-   <h2>お気に入り</h2>${chips((d.favs||[]).concat(d.favAlt||[]))}
+   <div class="row"><button id="mkCode" data-i="${i}">引き継ぎコードを作る</button><span class="note">記録が消えてしまったときに、この人の最後に送られた記録へ戻すためのコードです。本人のゲームの「データを読み込む」に貼ってもらいます。</span></div><div id="codeBox"></div>
+<h2>お気に入り</h2>${chips((d.favs||[]).concat(d.favAlt||[]))}
    <h2>好みじゃない</h2>${chips(d.dis||[])}
    <h2>よく聴いた曲</h2>${plays.length?`<div class="chips">${plays.map(([k,v])=>`<span>${esc(byYt[k].t)}　${+v}回</span>`).join("")}</div>`:'<p class="note">なし</p>'}
    <h2>図鑑（ボカロPごと）</h2>${Object.keys(byP).sort((a,b)=>a.localeCompare(b,"ja")).map(p=>`<p style="margin:6px 0 2px"><b>${esc(p)}</b>　${byP[p].length}/${SONGS.filter(s=>s.p===p).length}曲</p>${chips(byP[p])}`).join("")||'<p class="note">なし</p>'}`;
@@ -164,6 +165,10 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,tr.pl");i
   if(t.dataset.rk){rk=t.dataset.rk;render()}
   else if(t.matches("tr.pl"))showPlayer(+t.dataset.i);
   else if(t.id==="closeD")$("#detail").hidden=true;
+  else if(t.id==="mkCode"){const r=ROWS[+t.dataset.i],d={...(r.data||{})};delete d.cloud;
+    const b64e=x=>btoa(unescape(encodeURIComponent(x)));const code="VGG1-"+b64e(JSON.stringify({s:JSON.stringify(d),d:{},t:Date.now()}));
+    $("#codeBox").innerHTML=`<textarea readonly style="width:100%;height:90px;font-size:11px">${esc(code)}</textarea><div class="row"><button id="cpCode">コードをコピー</button></div>`;}
+  else if(t.id==="cpCode"){const ta=$("#codeBox textarea");ta.select();(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>{t.textContent="コピーしました"},()=>{document.execCommand("copy");t.textContent="コピーしました"})}
   else if(t.id==="reload")start();
   else if(t.id==="csv")csv();
   else if(t.id==="logout")sb.auth.signOut().then(()=>location.reload());
