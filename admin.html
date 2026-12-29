@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>管理者ページ｜ボカロP作曲ガチャガチャ</title>
+<style>
+:root{--bg:#0f3b37;--panel:#ffffff;--ink:#16302d;--soft:#e6f4f1;--pink:#ff3d7f;--line:#d6e6e2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+h1{color:#fff;font-size:22px;margin:0 0 14px}
+.card{background:var(--panel);border-radius:18px;padding:18px;margin-bottom:16px}
+h2{font-size:17px;margin:0 0 10px}
+label{display:grid;gap:4px;font-weight:700;font-size:13px;margin-bottom:10px}
+input,select{font:inherit;font-size:15px;padding:8px 10px;border:2px solid var(--line);border-radius:10px}
+button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:8px 16px;cursor:pointer;background:var(--soft);color:var(--ink)}
+button.pk{background:var(--pink);color:#fff}
+.note{font-size:13px;color:#5a706c}
+.err{color:#c0263d;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--soft);border-radius:14px;padding:10px 14px}.stat b{display:block;font-size:24px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.tabs button.on{background:var(--pink);color:#fff}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:#5a706c;position:sticky;top:0;background:#fff}
+tr.pl{cursor:pointer}tr.pl:hover{background:var(--soft)}
+.bar{height:8px;background:var(--pink);border-radius:4px;min-width:2px}
+.scroll{max-height:560px;overflow:auto}
+.chips span{display:inline-block;background:var(--soft);border-radius:999px;padding:2px 10px;margin:0 4px 4px 0;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>管理者ページ</h1>
+
+  <div class="card" id="loginCard">
+    <h2>ログイン</h2>
+    <p class="note">Supabaseで作った管理者アカウントのメールアドレスとパスワードを入れてください。プレイヤーの記録は、管理者のメールアドレスでログインしたときだけ読めます。</p>
+    <form id="loginForm">
+      <label>メールアドレス<input id="em" type="email" autocomplete="username" required></label>
+      <label>パスワード<input id="pw" type="password" autocomplete="current-password" required></label>
+      <button class="pk" type="submit">ログイン</button>
+    </form>
+    <p id="loginMsg" class="err"></p>
+  </div>
+
+  <div id="main" hidden>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">概要</h2>
+        <div class="row"><button id="reload">読み込み直す</button><button id="csv">プレイヤー一覧をCSVで保存</button><button id="logout">ログアウト</button></div>
+      </div>
+      <p class="note" id="asof"></p>
+      <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="card">
+      <h2>曲ごとの集計</h2>
+      <div class="tabs" id="rankTabs"></div>
+      <div class="row" style="margin-bottom:8px"><label style="margin:0">ボカロPで絞る<select id="pf"><option value="">すべて</option></select></label></div>
+      <div class="scroll"><table id="rank"></table></div>
+    </div>
+
+    <div class="card">
+      <h2>プレイヤー</h2>
+      <p class="note">行を押すと、そのプレイヤーの図鑑・お気に入り・好みじゃない曲が見られます。ニックネームはプレイヤーが自由に付けたものです。</p>
+      <div class="scroll"><table id="players"></table></div>
+    </div>
+
+    <div class="card" id="detail" hidden></div>
+  </div>
+</div>
+
+<script src="cloud-config.js"></script>
+<script type="module">
+const $=s=>document.querySelector(s);
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const C=window.CLOUD_CONFIG||{};
+if(!C.url||!C.key){$("#loginMsg").textContent="cloud-config.js に Supabase の URL とキーが入っていません。設定手順書を見てください。";$("#loginForm").hidden=true}
+const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+const sb=C.url?createClient(C.url,C.key,{auth:{persistSession:true,storageKey:"vpgg_admin"}}):null;
+
+// 曲の一覧は、ゲーム本体（index.html）から毎回読み取る。曲を追加しても、こちらを直す必要はない
+let SONGS=[],ALTS=[],byYt={};
+async function loadSongs(){
+  const s=await (await fetch("index.html",{cache:"no-store"})).text();
+  const a=s.indexOf("const SONGS=["),b=s.indexOf("\n];",a),c=s.indexOf("const ALTS=["),d=s.indexOf("];",c);
+  SONGS=Function("return "+s.slice(a+12,b+3))();ALTS=c>=0?Function("return "+s.slice(c+11,d+1))():[];
+  SONGS.sort((x,y)=>x.p.localeCompare(y.p,"ja")||(x.date||"9999").localeCompare(y.date||"9999"));
+  SONGS.forEach((x,i)=>x.id=i+1);byYt=Object.fromEntries(SONGS.map(x=>[x.yt,x]));
+  for(const x of ALTS)byYt[x.yt]=byYt[x.yt]||{t:x.t,p:(byYt[x.of]||{}).p||"",alt:true,yt:x.yt};
+  const ps=[...new Set(SONGS.map(x=>x.p))];$("#pf").innerHTML='<option value="">すべて</option>'+ps.map(p=>`<option>${esc(p)}</option>`).join("");
+}
+
+let ROWS=[];
+const pname=r=>r.name?r.name:"名無し（"+r.user_id.slice(0,6)+"）";
+const ownedKeys=d=>Object.keys(d.owned||{});
+async function loadRows(){
+  const {data,error}=await sb.from("saves").select("user_id,name,data,updated_at").order("updated_at",{ascending:false});
+  if(error)throw error;ROWS=data||[];
+}
+
+const RANKS=[["fav","お気に入りにした人数"],["dis","好みじゃないにした人数"],["own","図鑑に登録した人数"],["play","聴いた回数の合計"],["none","まだ誰も持っていない曲"]];
+let rk="fav";
+function render(){
+  const now=Date.now(),n=ROWS.length,act=ROWS.filter(r=>now-new Date(r.updated_at)<7*864e5).length;
+  const avg=n?Math.round(ROWS.reduce((a,r)=>a+ownedKeys(r.data).filter(k=>byYt[k]&&!byYt[k].alt).length,0)/n):0;
+  $("#asof").textContent=`読み込んだ日時：${new Date().toLocaleString("ja-JP")}　収録曲 ${SONGS.length}曲`;
+  $("#stats").innerHTML=[["送信しているプレイヤー",n+"人"],["この7日に遊んだ人",act+"人"],["図鑑の平均登録数",avg+"曲"],["ガチャを引いた回数の合計",ROWS.reduce((a,r)=>a+(+r.data.pulls||0),0)+"回"]]
+    .map(([k,v])=>`<div class="stat">${esc(k)}<b>${esc(v)}</b></div>`).join("");
+  $("#rankTabs").innerHTML=RANKS.map(([k,v])=>`<button data-rk="${k}" class="${k===rk?"on":""}">${esc(v)}</button>`).join("");
+  renderRank();renderPlayers();
+}
+function renderRank(){
+  const pf=$("#pf").value,cnt={};
+  for(const r of ROWS){const d=r.data||{};
+    if(rk==="fav")(d.favs||[]).concat(d.favAlt||[]).forEach(k=>cnt[k]=(cnt[k]||0)+1);
+    if(rk==="dis")(d.dis||[]).forEach(k=>cnt[k]=(cnt[k]||0)+1);
+    if(rk==="own"||rk==="none")ownedKeys(d).forEach(k=>cnt[k]=(cnt[k]||0)+1);
+    if(rk==="play")for(const k in (d.plays||{}))cnt[k]=(cnt[k]||0)+(+d.plays[k]||0);}
+  let list;
+  if(rk==="none")list=SONGS.filter(s=>!cnt[s.yt]).map(s=>[s.yt,0]);
+  else list=Object.entries(cnt).filter(([k])=>byYt[k]).sort((a,b)=>b[1]-a[1]);
+  if(pf)list=list.filter(([k])=>byYt[k].p===pf);
+  const max=Math.max(1,...list.map(x=>x[1])),unit=rk==="play"?"回":"人";
+  $("#rank").innerHTML=`<tr><th>順位</th><th>曲名</th><th>ボカロP</th>${rk==="none"?"":`<th>${unit==="回"?"回数":"人数"}</th><th style="width:30%"></th>`}</tr>`+
+    (list.length?list.map(([k,v],i)=>{const s=byYt[k];return`<tr><td>${i+1}</td><td>${esc(s.t)}${s.alt?"（聴き比べ）":""}</td><td>${esc(s.p)}</td>${rk==="none"?"":`<td>${v}${unit}</td><td><div class="bar" style="width:${v/max*100}%"></div></td>`}</tr>`}).join("")
+     :`<tr><td colspan="5" class="note">まだデータがありません</td></tr>`);
+}
+function renderPlayers(){
+  $("#players").innerHTML=`<tr><th>ニックネーム</th><th>最後に送られた日時</th><th>図鑑</th><th>お気に入り</th><th>好みじゃない</th><th>ガチャ回数</th><th>コイン</th></tr>`+
+    (ROWS.length?ROWS.map((r,i)=>{const d=r.data||{};return`<tr class="pl" data-i="${i}"><td>${esc(pname(r))}</td><td>${esc(new Date(r.updated_at).toLocaleString("ja-JP"))}</td><td>${ownedKeys(d).filter(k=>byYt[k]&&!byYt[k].alt).length} / ${SONGS.length}</td><td>${(d.favs||[]).length}</td><td>${(d.dis||[]).length}</td><td>${+d.pulls||0}</td><td>${+d.coins||0}</td></tr>`}).join("")
+     :`<tr><td colspan="7" class="note">まだ送信しているプレイヤーはいません</td></tr>`);
+}
+function chips(keys){keys=keys.filter(k=>byYt[k]);return keys.length?`<div class="chips">${keys.map(k=>`<span>${esc(byYt[k].t)}／${esc(byYt[k].p)}</span>`).join("")}</div>`:'<p class="note">なし</p>'}
+function showPlayer(i){
+  const r=ROWS[i],d=r.data||{},own=ownedKeys(d).filter(k=>byYt[k]&&!byYt[k].alt);
+  const byP={};own.forEach(k=>(byP[byYt[k].p]=byP[byYt[k].p]||[]).push(k));
+  const plays=Object.entries(d.plays||{}).filter(([k])=>byYt[k]).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const el=$("#detail");el.hidden=false;
+  el.innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(pname(r))}</h2><button id="closeD">閉じる</button></div>
+   <p class="note">最後に送られた日時：${esc(new Date(r.updated_at).toLocaleString("ja-JP"))}　図鑑 ${own.length}/${SONGS.length}曲　ガチャ ${+d.pulls||0}回　コイン ${+d.coins||0}枚　欠片 ${+d.frags||0}個</p>
+   <h2>お気に入り</h2>${chips((d.favs||[]).concat(d.favAlt||[]))}
+   <h2>好みじゃない</h2>${chips(d.dis||[])}
+   <h2>よく聴いた曲</h2>${plays.length?`<div class="chips">${plays.map(([k,v])=>`<span>${esc(byYt[k].t)}　${+v}回</span>`).join("")}</div>`:'<p class="note">なし</p>'}
+   <h2>図鑑（ボカロPごと）</h2>${Object.keys(byP).sort((a,b)=>a.localeCompare(b,"ja")).map(p=>`<p style="margin:6px 0 2px"><b>${esc(p)}</b>　${byP[p].length}/${SONGS.filter(s=>s.p===p).length}曲</p>${chips(byP[p])}`).join("")||'<p class="note">なし</p>'}`;
+  el.scrollIntoView({behavior:"smooth"});
+}
+function csv(){
+  const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+  const lines=[["ニックネーム","ID","最後に送られた日時","図鑑","お気に入り","好みじゃない","ガチャ回数","コイン","欠片"].map(q).join(",")];
+  for(const r of ROWS){const d=r.data||{};lines.push([pname(r),r.user_id,r.updated_at,ownedKeys(d).filter(k=>byYt[k]&&!byYt[k].alt).length,(d.favs||[]).length,(d.dis||[]).length,+d.pulls||0,+d.coins||0,+d.frags||0].map(q).join(","))}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\n")],{type:"text/csv"}));a.download="players.csv";a.click();
+}
+async function start(){
+  try{await loadSongs();await loadRows();$("#loginCard").hidden=true;$("#main").hidden=false;render()}
+  catch(e){$("#loginMsg").textContent="読み込みに失敗しました："+(e.message||e)}
+}
+document.addEventListener("click",e=>{const t=e.target.closest("button,tr.pl");if(!t)return;
+  if(t.dataset.rk){rk=t.dataset.rk;render()}
+  else if(t.matches("tr.pl"))showPlayer(+t.dataset.i);
+  else if(t.id==="closeD")$("#detail").hidden=true;
+  else if(t.id==="reload")start();
+  else if(t.id==="csv")csv();
+  else if(t.id==="logout")sb.auth.signOut().then(()=>location.reload());
+});
+$("#pf").addEventListener("change",renderRank);
+$("#loginForm").addEventListener("submit",async e=>{e.preventDefault();$("#loginMsg").textContent="";
+  const {error}=await sb.auth.signInWithPassword({email:$("#em").value.trim(),password:$("#pw").value});
+  if(error){$("#loginMsg").textContent="ログインできませんでした："+error.message;return}start()});
+if(sb){const {data}=await sb.auth.getSession();if(data.session&&!data.session.user.is_anonymous)start()}
+</script>
+</body>
+</html>
