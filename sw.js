@@ -1,5 +1,5 @@
 // オフラインでも画面だけは開けるようにする。中身は毎回ネットから最新を取りに行き、つながらない時だけ保存した版を使う
-const C="vocagacha-v84";
+const C="vocagacha-v85";
 const FILES=["./","index.html","lore.json","lore_detail.json","sabi.json","itp.json","manifest.webmanifest","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).catch(()=>{}));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
