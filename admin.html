@@ -58,6 +58,28 @@ tr.pl{cursor:pointer}tr.pl:hover{background:var(--soft)}
       <div class="stats" id="stats"></div>
     </div>
 
+    <div class="card" id="ntCard">
+      <h2>お知らせ・シリアルコード</h2>
+      <p class="note">ここで書いたお知らせは、ゲームの上の「お知らせ」に出ます。シリアルコードを付けると、プレイヤーはそのコードでコインや欠片を受け取れます（1人1回まで）。</p>
+      <form id="ntForm">
+        <label>タイトル<input id="ntT" maxlength="60" required placeholder="例：年末プレゼント"></label>
+        <label>本文<textarea id="ntB" maxlength="2000" rows="4" style="font:inherit;font-size:15px;padding:8px 10px;border:2px solid var(--line);border-radius:10px" placeholder="例：いつも遊んでくれてありがとう！コイン10枚をプレゼントします。"></textarea></label>
+        <div class="row">
+          <label>シリアルコード（なしでもOK）<input id="ntC" maxlength="30" placeholder="例：NENMATSU2026" style="text-transform:uppercase"></label>
+          <label>コイン<input id="ntCo" type="number" min="0" max="100" value="0" style="width:90px"></label>
+          <label>欠片<input id="ntFr" type="number" min="0" max="100" value="0" style="width:90px"></label>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input id="ntShow" type="checkbox" checked style="width:auto">お知らせの中にコードを表示する（外すと、コードは直接伝えた人だけが使えます）</label>
+        <div class="row">
+          <label>表示を始める日時<input id="ntS" type="datetime-local"></label>
+          <label>受け取り期限（なしでもOK）<input id="ntE" type="datetime-local"></label>
+        </div>
+        <div class="row"><button class="pk" type="submit">お知らせを出す</button><span id="ntMsg" class="note"></span></div>
+      </form>
+      <h2 style="margin-top:18px">出したお知らせ</h2>
+      <div class="scroll" style="max-height:360px"><table id="ntTable"></table></div>
+    </div>
+
     <div class="card">
       <h2>曲ごとの集計</h2>
       <div class="tabs" id="rankTabs"></div>
@@ -157,8 +179,31 @@ function csv(){
   for(const r of ROWS){const d=r.data||{};lines.push([pname(r),r.user_id,r.updated_at,ownedKeys(d).filter(k=>byYt[k]&&!byYt[k].alt).length,(d.favs||[]).length,(d.dis||[]).length,+d.pulls||0,+d.coins||0,+d.frags||0].map(q).join(","))}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\n")],{type:"text/csv"}));a.download="players.csv";a.click();
 }
+async function sha(c){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(c));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const fmt=s=>s?new Date(s).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+async function ntList(){
+  const {data,error}=await sb.from("notices").select("*").order("id",{ascending:false}).limit(100);
+  const tb=$("#ntTable");
+  if(error){tb.innerHTML=`<tr><td class="err">お知らせを読み込めませんでした：${esc(error.message)}<br>notices の表がまだなら、手順書の SQL を実行してください。</td></tr>`;return}
+  const now=Date.now();
+  tb.innerHTML="<tr><th>タイトル</th><th>コード</th><th>プレゼント</th><th>表示</th><th></th></tr>"+(data.length?data.map(n=>{
+    const st=Date.parse(n.starts_at)>now?"予約":n.ends_at&&Date.parse(n.ends_at)<now?"期限切れ":"表示中";
+    const got=ROWS.filter(r=>n.code_hash&&((r.data||{}).codes||[]).includes(n.code_hash)).length;
+    return`<tr><td><b>${esc(n.title)}</b><br><span class="note">${esc((n.body||"").slice(0,60))}</span></td><td>${n.code?esc(n.code):n.code_hash?"（非表示）":"―"}${n.code_hash?`<br><span class="note">受け取り ${got}人</span>`:""}</td><td>${n.coins?`コイン${n.coins}`:""}${n.frags?` 欠片${n.frags}`:""}</td><td>${st}<br><span class="note">${fmt(n.starts_at)}${n.ends_at?"〜"+fmt(n.ends_at):""}</span></td><td><button data-ntdel="${n.id}">削除</button></td></tr>`}).join(""):'<tr><td class="note">まだありません</td></tr>');
+}
+$("#ntForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("#ntMsg");m.textContent="送信中…";
+  const code=$("#ntC").value.trim().toUpperCase(),coins=+$("#ntCo").value||0,frags=+$("#ntFr").value||0;
+  if(code&&!coins&&!frags){m.textContent="コードを付けるときは、コインか欠片を1以上にしてください";return}
+  if(!code&&(coins||frags)){m.textContent="コインや欠片を配るには、シリアルコードを入れてください";return}
+  const row={title:$("#ntT").value.trim(),body:$("#ntB").value.trim(),coins,frags,code:code&&$("#ntShow").checked?code:null,code_hash:code?await sha(code):null};
+  if($("#ntS").value)row.starts_at=new Date($("#ntS").value).toISOString();
+  if($("#ntE").value)row.ends_at=new Date($("#ntE").value).toISOString();
+  const {error}=await sb.from("notices").insert(row);
+  if(error){m.textContent="出せませんでした："+error.message;return}
+  m.textContent=code&&!$("#ntShow").checked?`お知らせを出しました。コード「${code}」は表示していないので、直接伝えてください。`:"お知らせを出しました";
+  e.target.reset();$("#ntCo").value=0;$("#ntFr").value=0;$("#ntShow").checked=true;ntList()});
 async function start(){
-  try{await loadSongs();await loadRows();$("#loginCard").hidden=true;$("#main").hidden=false;render()}
+  try{await loadSongs();await loadRows();ntList();$("#loginCard").hidden=true;$("#main").hidden=false;render()}
   catch(e){$("#loginMsg").textContent="読み込みに失敗しました："+(e.message||e)}
 }
 document.addEventListener("click",e=>{const t=e.target.closest("button,tr.pl");if(!t)return;
@@ -169,6 +214,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,tr.pl");i
     const b64e=x=>btoa(unescape(encodeURIComponent(x)));const code="VGG1-"+b64e(JSON.stringify({s:JSON.stringify(d),d:{},t:Date.now()}));
     $("#codeBox").innerHTML=`<textarea readonly style="width:100%;height:90px;font-size:11px">${esc(code)}</textarea><div class="row"><button id="cpCode">コードをコピー</button></div>`;}
   else if(t.id==="cpCode"){const ta=$("#codeBox textarea");ta.select();(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>{t.textContent="コピーしました"},()=>{document.execCommand("copy");t.textContent="コピーしました"})}
+  else if(t.dataset.ntdel){if(confirm("このお知らせを削除しますか？（コードも使えなくなります）"))sb.from("notices").delete().eq("id",+t.dataset.ntdel).then(({error})=>{if(error)alert("削除できませんでした："+error.message);ntList()})}
   else if(t.id==="reload")start();
   else if(t.id==="csv")csv();
   else if(t.id==="logout")sb.auth.signOut().then(()=>location.reload());

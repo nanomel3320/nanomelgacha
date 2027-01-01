@@ -68,6 +68,7 @@ nav button[aria-selected=true]{background:var(--pink);color:#fff}
     <span class="chip"><i class="fr"></i>欠片 <span id="frags">0</span></span>
     <span class="chip lvc" id="lvChip">Lv.1</span>
     <span class="chip"><small id="slotInfo">時刻を確認中…</small></span>
+    <button class="ntBtn" id="ntBtn" hidden aria-label="お知らせ"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span>お知らせ</span><i id="ntDot" hidden></i></button>
   </div>
 </div></header>
 <nav><div class="wrap" role="tablist">
@@ -3256,12 +3257,12 @@ function drawSong(){
     const seed=seeds[Math.floor(Math.random()*seeds.length)];
     const pool=SONGS.filter(s=>!S.owned[s.id]&&s.id!==seed.id).map(s=>{const p=disPenalty(s),q=skipPenalty(s);return[s,.6*recSim(seed,s)+.4*recMax(s)-(p>=.8?(p-.6)*1.5:0)-(q>=.85?(q-.75):0)]}).filter(x=>x[1]>=.62).sort((a,b)=>b[1]-a[1]).slice(0,8);
     if(pool.length){
-      const w=pool.map(x=>x[1]**6),tot=w.reduce((a,b)=>a+b,0);let r=Math.random()*tot;
+      const w=pool.map(x=>x[1]**6*apW(x[0])),tot=w.reduce((a,b)=>a+b,0);let r=Math.random()*tot;
       for(let i=0;i<pool.length;i++){r-=w[i];if(r<=0)return{s:pool[i][0],seed}}
       return{s:pool[0][0],seed};
     }
   }
-  return{s:SONGS[Math.floor(Math.random()*SONGS.length)]};
+  return{s:apPick(SONGS)};
 }
 // 「似ていた／似ていなかった」で軸ごとの重みを少しずつ調整（この端末の好みとして保存）
 function feedback(aid,bid,good){
@@ -3390,6 +3391,7 @@ function phWatch(P,s,st0,st){setTimeout(()=>{if(PHS.main!==P||st.started||st.adW
 // 次に流す曲を、予備の枠で音を消して先に読み込んでおく（広告があれば、いまの問題のあいだに終わらせる）
 async function ytPrefetch(s,start){
   if(!SPARE_OK||framed||location.protocol==="file:"||!s)return;
+  if(apOn()){await itpLoad();if(apHas(s)){const a=apAudio("pre");a.src=apURL(s);return}}
   if(!(await loadYT()))return;
   start=Math.floor(start||0);const A=PHS.main;if(A&&A.yt===s.yt)return;
   const B=phGet("spare");if(B.p&&B.yt===s.yt)return;
@@ -3405,12 +3407,72 @@ function stopYT(ch="main"){const c=CH[ch];try{lisRecord(c.st)}catch(_){}const P=
   c.p=null;c.st=null;if(!CH.main.p&&!CH.md.p){clearInterval(yTimer);yTimer=0}}
 function mdPause(){const c=CH.md;if(c.p&&typeof MD!=="undefined"&&MD&&!MD.held){try{c.p.pauseVideo()}catch(_){}MD.held=true}}
 function mdResume(){const c=CH.md;if(c.p&&typeof MD!=="undefined"&&MD&&MD.held){MD.held=false;try{c.p.playVideo()}catch(_){}}}
+// ===== Apple Music／iTunes の試聴（約30秒）で流す =====
+// 設定で「Apple Music試聴」を選んだときだけ使う。見つかった曲の一覧は itp.json（同じフォルダ）
+let ITP=null,ITP_P=null;const ITP_BAD=new Set();
+const apOn=()=>!framed&&location.protocol!=="file:"&&S.src==="apple";
+function itpLoad(){if(ITP_P)return ITP_P;ITP_P=fetch("itp.json",{cache:"no-cache"}).then(r=>r.ok?r.json():{}).then(j=>{ITP=j||{}}).catch(()=>{ITP={}});return ITP_P}
+const apHas=s=>!!(s&&ITP&&ITP[s.yt]&&!ITP_BAD.has(s.yt));
+const apURL=s=>{const v=ITP[s.yt][1];return /^https?:/.test(v)?v:"https://audio-ssl.itunes.apple.com/itunes-assets/"+v};
+const apLink=s=>`https://music.apple.com/jp/song/${ITP[s.yt][0]}`;
+// 試聴を選んでいるとき、ガチャでは試聴できる曲を優先する（試聴できる曲の重みを8倍に）
+const AP_W=8;
+const apW=s=>apOn()&&ITP&&apHas(s)?AP_W:1;
+function apPick(a){if(!a.length)return null;if(!(apOn()&&ITP))return a[Math.floor(Math.random()*a.length)];
+  const w=a.map(apW),t=w.reduce((x,y)=>x+y,0);let r=Math.random()*t;for(let i=0;i<a.length;i++){r-=w[i];if(r<=0)return a[i]}return a[a.length-1]}
+const AUD={};
+function apAudio(ch){let a=AUD[ch];if(!a){a=AUD[ch]=new Audio();a.preload="auto";a.setAttribute("playsinline","");a.setAttribute("webkit-playsinline","")}return a}
+// YouTubeのプレイヤーと同じ呼び方で使える形にする（時刻は元の曲の位置 base に合わせて見せる）
+function apPlayer(ch,base,ev){const a=apAudio(ch);let dead=false;
+  const P={_ap:true,
+    getCurrentTime:()=>a.currentTime+base,getDuration:()=>(a.duration||30)+base,
+    seekTo:t=>{try{a.currentTime=Math.max(0,Math.min((a.duration||30)-.3,t-base))}catch(_){}},
+    playVideo:()=>{const r=a.play();r&&r.catch&&r.catch(()=>{ev.onBlocked&&ev.onBlocked()})},pauseVideo:()=>a.pause(),
+    mute:()=>{a.muted=true},unMute:()=>{a.muted=false},setPlaybackRate:r=>{try{a.playbackRate=r}catch(_){}},
+    getPlayerState:()=>a.ended?0:a.paused?2:1,destroy:()=>{dead=true;a.pause();a.onplaying=a.onended=a.onerror=null}};
+  a.onplaying=()=>{if(!dead)ev.onStateChange({target:P,data:1})};a.onended=()=>{if(!dead)ev.onStateChange({target:P,data:0})};
+  a.onerror=()=>{if(!dead)ev.onError(P)};
+  return{P,a}}
+// iPhoneなどは、最初に画面を触ったときに音声の再生を許可しておく（無音を一瞬流す）
+const AP_SIL="data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";let apUnlocked=false;
+function apUnlock(){if(apUnlocked)return;apUnlocked=true;for(const ch of ["main","x2","x3","md"]){const a=apAudio(ch);if(a.src&&!a.src.startsWith("data:"))continue;a.src=AP_SIL;const r=a.play();r&&r.then&&r.then(()=>{if(a.src===AP_SIL)a.pause()}).catch(()=>{})}}
+addEventListener("pointerdown",()=>{if(apOn())apUnlock()},{capture:true,passive:true});
+function apRefresh(){const q=document.querySelector("#quiz .qmenu");if(q&&!Q&&!QX)renderQuiz()}
+setTimeout(()=>{if(apOn())itpLoad().then(apRefresh)},0);
+function apPlay(slot,s,mode,opt){
+  const ch=opt.ch||"main";
+  const fixed=opt.start!=null?opt.start:(mode==="sabi"?(hasSabi(s)?sabiAt(s):45):0);
+  const st={s,mode,opt,ch,start:fixed,adjusted:true,started:false,ended:false,ap:true};
+  st.endAt=mode==="sabi"?st.start+(opt.len||SABI_LEN):(opt.len?st.start+opt.len:Infinity);
+  slot.innerHTML=`<div class="ywrap apwrap"><div class="yfr appanel"><div class="apeq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><b>Apple Music 試聴</b><small>約30秒</small><button class="btn pk apgo" hidden>▶ 再生する</button></div>${opt.band?'<div class="yband"></div>':""}${opt.cover?'<div class="ycover"><span>♪</span><small>音だけで当ててね</small></div>':""}</div><p class="note ystat">読み込み中…</p>${opt.cover?"":`<p class="note aplink"><a href="${apLink(s)}" target="_blank" rel="noopener">Apple Musicで聴く</a></p>`}`;
+  const stat=slot.querySelector(".ystat");st.stat=stat;
+  const finish=r=>{if(st.ended)return;st.ended=true;opt.onEnd&&opt.onEnd(r)};
+  const go=slot.querySelector(".apgo");
+  const ev={
+    onBlocked:()=>{if(CH[ch].st!==st||st.started)return;go.hidden=false;stat.textContent="▶ を押すと再生します"},
+    onStateChange:e=>{opt.onState&&opt.onState(e.data);
+      if(e.data===1){slot.querySelector(".apwrap")?.classList.add("on");go.hidden=true;
+        if(!st.started){st.started=true;if(!opt.cover&&!opt.mute&&!opt.nocount&&!s.alt){S.plays=S.plays||{};S.plays[s.yt]=(S.plays[s.yt]||0)+1;save()}opt.onStart&&opt.onStart()}
+        stat.textContent=opt.quiet?"":"Apple Music の試聴を再生中";if(!yTimer)yTimer=setInterval(yTick,100)}
+      if(e.data===2)slot.querySelector(".apwrap")?.classList.remove("on");
+      if(e.data===0){slot.querySelector(".apwrap")?.classList.remove("on");if(!opt.quiet)stat.textContent="試聴おわり";st.ended0=true;try{lisRecord(st)}catch(_){}finish(st.mode==="sabi"?"seg":"end")}},
+    onError:()=>{// 試聴が流せないときは、この曲だけYouTubeに切り替える
+      ITP_BAD.add(s.yt);if(CH[ch].st===st){CH[ch].p=null;CH[ch].st=null}if(slot.isConnected)playIn(slot,s,mode,{...opt,yt:true})}};
+  st.ev=ev;
+  const{P,a}=apPlayer(ch,st.start,ev);
+  go.onclick=()=>P.playVideo();
+  a.pause();a.muted=!!opt.mute;a.playbackRate=1;a.src=apURL(s);try{a.currentTime=0}catch(_){}
+  CH[ch].p=P;CH[ch].st=st;st.p=P;
+  P.playVideo();
+  setTimeout(()=>{if(CH[ch].st===st&&!st.started&&a.paused)ev.onBlocked()},1800);
+}
 // slot: 再生枠 / mode: "sabi"（サビ30秒）or "full"（最初から）
 // opt: ch, start, len, cover（目隠し）, band（上部の題名帯を隠す）, mute, noctl, quiet, onStart(), onEnd(理由), onTime(秒)
 async function playIn(slot,s,mode="sabi",opt={}){
   if(!slot)return;
   const ch=opt.ch||"main";
   stopYT(ch);if(ch==="main")mdPause();
+  if(apOn()&&!opt.mute&&!opt.noctl&&!opt.yt){await itpLoad();if(!slot.isConnected)return;if(apHas(s)){stopYT(ch);return apPlay(slot,s,mode,opt)}}
   const ytLink=`<a class="btn pk" href="${mode==="sabi"?sabiURL(s):"https://www.youtube.com/watch?v="+s.yt}" target="_blank" rel="noopener">YouTubeで聴く</a>`;
   slot.innerHTML=`<div class="ywrap"><div class="yfr"></div>${opt.band?'<div class="yband"></div>':""}${opt.cover?'<div class="ycover"><span>♪</span><small>音だけで当ててね</small></div>':""}</div><p class="note ystat">読み込み中…</p>`;
   if(location.protocol==="file:"){slot.innerHTML=`<p class="note ystat">ファイルを直接開いた状態（file://）ではYouTubeが再生を拒否します。GitHub Pagesなど、https:// のURLで開いてください。</p><div class="btns" style="justify-content:center">${ytLink}</div>`;opt.onEnd&&opt.onEnd("error");return}
@@ -3894,10 +3956,41 @@ const CODES={"3275c568124681503d0809d913a8de3082e566b21186367b8a7e39d5fac704dd":
 async function redeem(raw){
   const c=raw.trim().toUpperCase();if(!c)return;
   let h="";try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(c));h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return toast("この環境ではコードを確認できませんでした")}
-  const r=CODES[h];if(!r)return toast("コードが正しくありません");
+  let r=CODES[h];
+  if(!r){const n=(NT.list||[]).find(x=>x.code_hash===h);if(n){if(n.ends_at&&Date.parse(n.ends_at)<Date.now())return toast("このコードは受け取り期限が過ぎています");r={coins:n.coins||0,frags:n.frags||0,label:n.title}}}
+  if(!r)return toast(CLOUD&&!NT.ok?"コードを確認できませんでした。通信できる場所でもう一度試してください":"コードが正しくありません");
   S.codes=S.codes||[];if(S.codes.includes(h))return toast("このコードは受け取り済みです");
   const add=Math.min(r.coins||0,MAXC-S.coins);S.coins+=add;S.frags+=r.frags||0;S.codes.push(h);save();renderAll();
-  toast(`${r.label}：コイン +${add}${add<(r.coins||0)?"（上限100枚のため）":""}`);
+  toast(`${r.label}：${r.coins?`コイン +${add}${add<r.coins?"（上限100枚のため）":""}`:""}${r.coins&&r.frags?"、":""}${r.frags?`欠片 +${r.frags}`:""}`);
+  if($("#ntList"))ntRender();
+}
+
+// ===== お知らせ（GitHub Pages版・Supabase の notices 表から読む） =====
+const NT={list:null,ok:false};
+try{const c=JSON.parse(localStorage.getItem("vpgg_nt")||"null");if(c&&Array.isArray(c.list))NT.list=c.list}catch(e){}
+async function ntLoad(){
+  if(!CLOUD)return;
+  try{const q="select=id,title,body,code,code_hash,coins,frags,starts_at,ends_at,created_at&order=id.desc&limit=30";
+    const r=await fetch(CLOUD.url.replace(/\/$/,"")+"/rest/v1/notices?"+q,{headers:{apikey:CLOUD.key,Accept:"application/json"},cache:"no-store"});
+    if(!r.ok)throw new Error(r.status);const d=await r.json();if(!Array.isArray(d))throw 0;
+    NT.list=d;NT.ok=true;try{localStorage.setItem("vpgg_nt",JSON.stringify({at:Date.now(),list:d}))}catch(e){}}
+  catch(e){NT.ok=false}
+  ntBadge()}
+function ntBadge(){const b=$("#ntBtn");if(!b)return;b.hidden=!CLOUD;const top=(NT.list||[]).reduce((m,x)=>Math.max(m,x.id),0);$("#ntDot").hidden=!(top>(S.ntSeen||0))}
+function ntDate(s){const d=new Date(s);return isNaN(d)?"":`${d.getMonth()+1}月${d.getDate()}日`}
+function ntRender(){
+  const L=(NT.list||[]).filter(x=>!x.ends_at||Date.parse(x.ends_at)>Date.now()-7*864e5),got=new Set(S.codes||[]);
+  const box=$("#ntList");if(!box)return;
+  box.innerHTML=L.length?L.map(x=>{const exp=x.ends_at&&Date.parse(x.ends_at)<Date.now(),have=x.code_hash&&got.has(x.code_hash);
+    const gift=[x.coins?`コイン ${x.coins}枚`:"",x.frags?`欠片 ${x.frags}個`:""].filter(Boolean).join("・");
+    return`<article class="ntItem${x.id>(S.ntSeen0||0)?" new":""}"><div class="ntHead"><b>${esc(x.title)}</b><small>${ntDate(x.starts_at||x.created_at)}${x.ends_at?` ／ ${ntDate(x.ends_at)}まで`:""}</small></div>
+    ${x.body?`<p>${esc(x.body).replace(/\n/g,"<br>")}</p>`:""}
+    ${x.code?`<div class="ntCode"><span>シリアルコード</span><code>${esc(x.code)}</code>${gift?`<small>${gift}</small>`:""}
+      ${exp?'<em>期限切れ</em>':have?'<em>受け取り済み</em>':`<button class="btn pk" data-ntget="${esc(x.code)}">受け取る</button><button class="btn" data-ntcopy="${esc(x.code)}">コピー</button>`}</div>`:""}</article>`}).join(""):'<p class="note">いまお知らせはありません。</p>'}
+function ntOpen(){
+  S.ntSeen0=S.ntSeen||0;
+  openModal(`<h2>お知らせ</h2><div id="ntList" class="ntList"><p class="note">読み込み中…</p></div>`);
+  ntRender();ntLoad().then(()=>{ntRender();const top=(NT.list||[]).reduce((m,x)=>Math.max(m,x.id),0);if(top>(S.ntSeen||0)){S.ntSeen=top;save()}ntBadge()});
 }
 
 // ===== 操作 =====
@@ -3917,6 +4010,9 @@ function show(v){document.body.classList.toggle("inquiz",v==="quiz");if(v!=="qui
 
 document.addEventListener("click",e=>{
   const t=e.target.closest("button,[data-open]");if(!t)return;
+  if(t.id==="ntBtn")return ntOpen();
+  if(t.dataset.ntget!==undefined)return redeem(t.dataset.ntget);
+  if(t.dataset.ntcopy!==undefined){navigator.clipboard?.writeText(t.dataset.ntcopy).then(()=>toast("コードをコピーしました"),()=>toast(t.dataset.ntcopy));return}
   if(t.dataset.v)return show(t.dataset.v);
   if(t.dataset.gm){S.gmode=t.dataset.gm;save();return renderTop()}
   if(t.id==="recTgl"){S.rec=!recOn();save();toast(recOn()?"おすすめをオンにしました":"おすすめをオフにしました（全曲から完全ランダム）");return renderTop()}
@@ -4016,7 +4112,7 @@ function begLeft(){if(S.beg==null){const fresh=!S.pulls&&!Object.keys(S.owned).l
 let BEG_POOL=null;
 // 有名曲＝YouTube再生数の多い上位の曲
 const begPool=()=>BEG_POOL||(BEG_POOL=SONGS.filter(s=>base(s)!=null).sort((a,b)=>base(b)-base(a)).slice(0,BEG_TOP));
-function begDraw(){const f=begPool().filter(s=>!S.owned[s.id]),a=f.length?f:begPool();return a[Math.floor(Math.random()*a.length)]}
+function begDraw(){const f=begPool().filter(s=>!S.owned[s.id]),a=f.length?f:begPool();return apPick(a)}
 function renderBeg(){
   const n=begLeft(),on=n>0;$("#begTab").hidden=!on;$(".side .gtabs").style.gridTemplateColumns=on?"repeat(4,1fr)":"";
   if(!on&&S.gmode==="beg")S.gmode="normal";if(!on)return;
@@ -4038,7 +4134,7 @@ function pickupRate(){const p=pickupP(),n=SONGS.filter(s=>s.p===p).length,base=n
 function pullPick(){
   if(busy||S.coins<1)return;busy=true;
   const p=pickupP(),ps=SONGS.filter(x=>x.p===p);
-  S.coins--;S.pulls++;const s=Math.random()<PICK_P?ps[Math.floor(Math.random()*ps.length)]:drawSong().s;const dup=obtain(s);renderTop();
+  S.coins--;S.pulls++;const s=Math.random()<PICK_P?apPick(ps):drawSong().s;const dup=obtain(s);renderTop();
   const m=$("#machine");m.classList.add("spin");$("#drop").setAttribute("opacity","1");
   setTimeout(()=>{m.classList.remove("spin");$("#drop").setAttribute("opacity","0");reveal(s,dup,false,null);busy=false},matchMedia("(prefers-reduced-motion:reduce)").matches?0:1100);
 }
@@ -5514,7 +5610,7 @@ function compare(key){
    <div class="btns" style="justify-content:center"><button class="btn" data-cmpfav>お気に入りに登録</button>${S.owned[o.id]?`<button class="btn" data-open="${o.id}">原曲の詳細を見る</button>`:""}</div>`);
   let pos=0;const go=i=>{const s=V[i];compare.cur=s;document.querySelectorAll("[data-cmpsw]").forEach(x=>{const k=+x.dataset.cmpsw;x.className="btn"+(k===i?" pk":"");x.textContent=`${String.fromCharCode(65+k)}：${V[k].t}${isFavV(V[k])?" ♥":""}`});
     const fb=$("[data-cmpfav]");if(fb)fb.textContent=isFavV(s)?`「${s.t}」をお気に入りから外す`:`「${s.t}」をお気に入りに登録`;
-    playIn($("#yslot"),s,"full",{start:pos||(hasSabi(s)?sabiAt(s):0),onTime:c=>pos=c})};
+    playIn($("#yslot"),s,"full",{yt:true,start:pos||(hasSabi(s)?sabiAt(s):0),onTime:c=>pos=c})};
   compare.go=go;go(Math.max(0,V.indexOf(first)));
 }
 
@@ -5606,6 +5702,7 @@ function quizMenuHTML(){
     <div class="sonly"><p class="note">問題数</p><div class="seg">${[5,10,20].map(n=>`<button data-qn="${n}" class="${q.qn==n?"on":""}">${n}問</button>`).join("")}<button data-qn="e" class="${q.qn==="e"?"on":""}">エターナル</button></div>
      <label class="qnin">好きな数で指定：<input type="number" id="qnIn" min="1" max="50" inputmode="numeric" value="${qEter()?"":qCnt()}" placeholder="1〜50">問</label>
      <p class="note">エターナルは、間違えるまでずっと続くモードです（記録は連続正解数）。</p></div>
+    ${framed?"":`<div><p class="note">曲の再生元（ガチャ・図鑑・聴く・ゲームのすべてに効きます）</p><div class="seg"><button data-src="yt" class="${S.src!=="apple"?"on":""}">YouTube</button><button data-src="apple" class="${S.src==="apple"?"on":""}">Apple Music試聴</button></div><p class="note">Apple Music試聴は広告なし・ログイン不要で、Appleが決めた約30秒が流れます（サビとは限りません）。約970曲に試聴があり、<b>音を使うゲームは試聴がある曲だけから出題</b>し、<b>ガチャでも試聴できる曲が出やすく</b>なります（ほかの曲・聴き比べ・MV当て・サビ位置の調整はYouTubeで流れます）。</p></div>`}
     <div><p class="note">効果音（正解・不正解・コンボ）</p><div class="seg"><button data-qse="1" class="${q.se!==false?"on":""}">オン</button><button data-qse="0" class="${q.se===false?"on":""}">オフ</button></div></div>
     <p class="note sonly">連続で正解するとコンボになり、得点が ×1.25 → ×1.5 → ×1.75 → ×2 と増えます。自己ベストは「難易度×問題数」ごとに別々に記録します（いま：${QLV[q.lv][0]}・${qCntLabel()}${qf().k!=="none"?"・"+esc(qfLabel()):""}）。エターナルでは10問ごとに<b>ボス問題</b>（12択・得点3倍）が出ます。</p>
     ${DATA_NOTE}
@@ -5989,6 +6086,7 @@ async function sbInit(){
   let{data}=await sb.auth.getSession();let ses=data&&data.session;
   if(!ses){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;ses=r.data.session}
   sbUid=ses.user.id;return sb}
+setTimeout(()=>{ntBadge();ntLoad()},1500);
 async function cloudSend(){
   clearTimeout(cloudT);cloudT=0;if(!cloudOn()||cloudBusy)return;cloudBusy=true;const c=cloudSet();
   try{await sbInit();const data=JSON.parse(localStorage.getItem(KEY)||"{}");delete data.cloud;
@@ -6031,6 +6129,7 @@ document.addEventListener("click",e=>{
   if(t.dataset.qod){qset().od=t.dataset.qod;save();return renderQuiz()}
   if(t.dataset.qspd){qset().spd=t.dataset.qspd;save();return renderQuiz()}
   if(t.dataset.qn){qset().qn=t.dataset.qn==="e"?"e":+t.dataset.qn;save();return renderQuiz()}
+  if(t.dataset.src){S.src=t.dataset.src==="apple"?"apple":"yt";save();if(S.src==="apple"){itpLoad().then(apRefresh);apUnlock()}toast(S.src==="apple"?"再生元を Apple Music試聴 にしました":"再生元を YouTube にしました");return renderQuiz()}
   if(t.dataset.qse){qset().se=t.dataset.qse==="1";save();if(qset().se)qSE(true);return renderQuiz()}
   if(t.dataset.qx)return qxStart(t.dataset.qx);
   if(t.hasAttribute("data-vsmenu")){if(QX){clearInterval(QX.ti);QX=null}stopYT();mdResume();return vsSetup()}
@@ -6149,8 +6248,12 @@ try{const f=S.qset&&S.qset.f;if(f&&f.v==="人の歌い手")f.v="歌い手";const
 const QSABI=new Set(["sabi","speed","mash","ptap","samep","ish","vss","suki","mis","bingo","mash2"]);
 const dateOK=s=>/^\d{4}-\d{2}-\d{2}$/.test(s.date||"");
 const loreOK=s=>{const x=LORE&&LORE[s.yt];if(!(x&&x[0]&&x[0].length>=60&&x[3]===1))return false;if(s._lok==null)s._lok=loreClean(x[0],s).join("").length>=50;return s._lok};
+// 音を使うゲーム。試聴を選んでいるときは、試聴がある曲だけを出題する（サビ位置は使わないので不要）
+const QAUD=new Set([...QSABI,"intro","role"]);
+const apQ=()=>apOn()&&!!ITP;
 function qData(s,m){
   if(!m)return true;
+  if(apQ()&&QAUD.has(m)){if(!apHas(s))return false;if(m==="role")return!!s.v&&!voices(s).includes("その他・不明");return true}
   if(QSABI.has(m))return hasSabi(s);
   if(m==="hilo")return base(s)!=null;
   if(m==="role")return hasSabi(s)&&!!s.v&&!voices(s).includes("その他・不明");
@@ -6378,7 +6481,10 @@ const GSD={stats:"ボカロP・歌声・雰囲気タグ・クイズ別の正解�
   ish:"お題に合う曲を、2人がこっそり選んで一致をめざす",nen3:"2人で1本の年表を作る。ライフは共有",suki:"相手の「好き度」を1〜10で予想する",role:"歌声とボカロPを、役を交代しながら当てる",mis:"毎回ちがうミッションに2人で挑む",
   vs:"イントロかサビを聴いて早押しで曲名を当てる",lore2:"伏せ字の考察を読んで早押しで当てる",nen2:"交互に投稿日順へ差し込み、先に目標枚数",hl2:"再生数の多いほうを交互に当てる。3回ミスで負け",bingo:"ボカロPを当ててビンゴカードに印をつける",mash2:"同時に流れる2曲を早押しで当てる"};
 function gSetSum(tab){const q=qset();return`${QLV[q.lv][0]}（${QLV[q.lv][1]}択）・${qPoolName()}${qf().k!=="none"?"・"+esc(qfLabel()):""}${tab==="single"?"・"+qCntLabel():""}`}
-const gCard=(t,k,rec,note,btn)=>`<div class="lcard gcard"><h3>${t}</h3><p class="gsd">${GSD[k]||""}</p>${rec?`<p class="note grec">${rec}</p>`:""}${note||""}${btn}</div>`;
+// ゲームごとの再生元の案内（GitHub Pages版だけ）
+const AP_GAMES=new Set(["sabi","intro","mash","speed","ptap","samep","ish","suki","role","mis","vs","bingo","mash2"]);
+const apNote=k=>framed?"":AP_GAMES.has(k)?`<p class="note gap">Apple Music試聴でも遊べます${apQ()?"（いまは試聴がある曲だけを出題）":""}</p>`:k==="mv"?'<p class="note gap">動画を使うので、再生元の設定にかかわらずYouTubeで流れます</p>':"";
+const gCard=(t,k,rec,note,btn)=>`<div class="lcard gcard"><h3>${t}</h3><p class="gsd">${GSD[k]||""}</p>${apNote(k)}${rec?`<p class="note grec">${rec}</p>`:""}${note||""}${btn}</div>`;
 function qxNote(k){const m=QXM[k],o=qPoolFor(k).length;return m.audio&&!audioOK()?'<p class="note gwarn">ブラウザ版（GitHub Pages）で遊べます</p>':k==="lore"&&!LORE?'<p class="note">考察を読み込み中…</p>':o<m.need?`<p class="note gwarn">出題範囲の曲が${m.need}曲以上で遊べます（いま${o}曲）</p>`:m.can&&!m.can()?`<p class="note gwarn">${m.cant||"出題範囲に、同じボカロPの曲が2曲以上と、ほかのPの曲が必要な数だけあると遊べます"}</p>`:""}
 const qxDis=k=>{const m=QXM[k];return qPoolFor(k).length<m.need||(m.audio&&!audioOK())||(m.can&&!m.can())||(k==="lore"&&!LORE)};
 const qxRecTxt=k=>{const r=qxRec(k),q=qset();return`自己ベスト ${k==="hilo"?qBest(r,"h"+q.lv)+"連続":qBest(r)+(qEter()?"連続":"点")} ・ 挑戦 ${r.plays}回${r.day===today()?" ・ 今日の報酬済み":""}`};
@@ -6804,7 +6910,7 @@ function sabiEditor(){
       <div class="btns" style="justify-content:center"><button class="btn pk" data-exp>sabi.jsonを書き出す</button><label class="btn">sabi.jsonを読み込む<input type="file" accept=".json,application/json" hidden data-imp></label><a class="btn" href="${location.pathname}">ゲームに戻る</a></div>
       <table>${list.map((y,i)=>only&&hasSabi(y)&&i!==idx?"":`<tr class="${i===idx?"cur":""}"><td>${no(y.id)}</td><td>${esc(y.t)}<br><span class="note">${esc(y.p)}</span></td><td>${hasSabi(y)?`<span class="set">${fmtT(sabiAt(y))}</span>`:'<span class="note">未設定</span>'}</td><td><button data-go="${i}">選ぶ</button></td></tr>`).join("")}</table>
     </div>`;
-    playIn(w.querySelector("#eslot"),x,"sabi",{len:900,nocount:true,onTime:c=>{cur=c;const e=w.querySelector("#ecur");if(e)e.textContent=fmtT(Math.floor(c))+"."+Math.floor((c%1)*10)}});
+    playIn(w.querySelector("#eslot"),x,"sabi",{yt:true,len:900,nocount:true,onTime:c=>{cur=c;const e=w.querySelector("#ecur");if(e)e.textContent=fmtT(Math.floor(c))+"."+Math.floor((c%1)*10)}});
   }
   const fmtS=v=>fmtT(Math.floor(v))+(v%1?".5":"");
   const act={
@@ -6827,7 +6933,7 @@ function sabiEditor(){
     if(t.hasAttribute("data-only")){only=!only;try{localStorage.setItem(KEY+"_only",only?"1":"0")}catch(_){}if(only&&hasSabi(list[idx])){const j=nextUn(idx);if(j>=0)idx=j}return draw()}
     if(t.hasAttribute("data-mark"))return act.mark();
     if(t.hasAttribute("data-imark")){const v=Math.max(0,Math.round(cur*10)/10);EI[x.yt]=v;INTRO[x.yt]=v;try{localStorage.setItem(KEY+"_i",JSON.stringify(EI))}catch(_){}toast(`イントロ開始を ${v}秒 にしました`);return draw()}
-    if(t.hasAttribute("data-try")){playIn(w.querySelector("#eslot"),x,"sabi",{start:hasSabi(x)?sabiAt(x):undefined,len:SABI_LEN,onTime:c=>cur=c});return}
+    if(t.hasAttribute("data-try")){playIn(w.querySelector("#eslot"),x,"sabi",{yt:true,start:hasSabi(x)?sabiAt(x):undefined,len:SABI_LEN,onTime:c=>cur=c});return}
     if(t.hasAttribute("data-clear")){delete E[x.yt];delete SABI[x.yt];saveE();return draw()}
     if(t.hasAttribute("data-prev"))return act.prev();
     if(t.hasAttribute("data-next"))return act.next();
@@ -6856,6 +6962,25 @@ function chk(){tm=0;q.querySelectorAll(".qopts").forEach(o=>{if(o.dataset.jd)ret
 new MutationObserver(()=>{if(!tm)tm=setTimeout(chk,30)}).observe(q,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]})})();
 </script>
 <style id="rgTheme">
+.gap{margin:2px 0 0;font-size:12px;color:var(--acc);font-weight:700}
+
+.apwrap .appanel{aspect-ratio:16/9;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:radial-gradient(circle at 50% 40%,#fc3c6c 0%,#8a2bd8 55%,#1c0f3a 100%);color:#fff;border-radius:2px}
+.apwrap .appanel b{font-family:"Exo 2","Zen Kaku Gothic New",sans-serif;letter-spacing:.12em;font-size:15px}.apwrap .appanel small{opacity:.85;font-size:12px}
+.apeq{display:flex;gap:5px;align-items:flex-end;height:40px}.apeq i{width:7px;height:10px;background:#fff;border-radius:1px;opacity:.9}
+.apwrap.on .apeq i{animation:apeq .9s ease-in-out infinite alternate}.apeq i:nth-child(2){animation-delay:.15s!important}.apeq i:nth-child(3){animation-delay:.3s!important}.apeq i:nth-child(4){animation-delay:.45s!important}.apeq i:nth-child(5){animation-delay:.6s!important}
+@keyframes apeq{from{height:8px}to{height:38px}}
+.apgo{margin-top:6px}.apgo[hidden]{display:none!important}.aplink{text-align:center;margin:2px 0 0}.aplink a{color:var(--acc)}
+
+.ntBtn{position:relative;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;background:light-dark(#ffffffcc,#ffffff10);border:1px solid var(--line);color:var(--ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.ntBtn i{position:absolute;top:5px;right:12px;width:9px;height:9px;background:#ff3d7f;transform:rotate(45deg);box-shadow:0 0 8px #ff3d7f}
+.ntList{display:flex;flex-direction:column;gap:12px;margin-top:10px}
+.ntItem{background:var(--soft);padding:14px 16px;border-left:3px solid var(--line)}.ntItem.new{border-left-color:var(--pink)}
+.ntHead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline}.ntHead small{color:var(--sub)}
+.ntItem p{margin:8px 0 0;line-height:1.7}
+.ntCode{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:var(--panel);border:1px dashed var(--pink)}
+.ntCode span{font-size:12px;color:var(--sub)}.ntCode code{font-family:"Exo 2",ui-monospace,monospace;font-weight:700;font-size:18px;letter-spacing:.12em;color:var(--acc)}
+.ntCode small{color:var(--sub)}.ntCode em{font-style:normal;font-weight:700;color:var(--sub);margin-left:auto}.ntCode .btn{margin-left:auto}.ntCode .btn+.btn{margin-left:0}
+
 /* ===== 音ゲー風テーマ（光＝ガチャ・図鑑／闇＝ゲーム中） ===== */
 :root{--bg:light-dark(#ece7ff,#120a26);--deep:light-dark(#2a2550,#0b0618);--panel:light-dark(#ffffffe6,#1c1340f0);--soft:light-dark(#f0ecff,#2a1f55);--ink:light-dark(#221d40,#efeaff);--sub:light-dark(#4f4880,#b6abe8);--pink:light-dark(#6b57e0,#7b4dff);--yel:#ffd36b;--line:light-dark(#d6cdfb,#3d2f7a);--acc:light-dark(#5b47d6,#b9a2ff);--acc2:#c06bff;--glass:light-dark(#ffffffc4,#0b0618cc);--cut:12px}
 body.inquiz{color-scheme:dark}
