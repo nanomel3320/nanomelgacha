@@ -31,6 +31,16 @@ tr.pl{cursor:pointer}tr.pl:hover{background:var(--soft)}
 .chips span{display:inline-block;background:var(--soft);border-radius:999px;padding:2px 10px;margin:0 4px 4px 0;font-size:13px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 [hidden]{display:none!important}
+.rcPlayer{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:12px}
+.rcPlayer iframe{width:100%;max-width:560px;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+.rcList{display:grid;gap:6px}
+.rcItem{display:flex;gap:10px;align-items:center;padding:6px;border-radius:12px;background:#f7fbfa}
+.rcItem.on{background:#fff4d6;box-shadow:inset 0 0 0 2px #ffc75a}
+.rcItem img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none}
+.rcItem .tx{flex:1;min-width:0}.rcItem .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rcItem .bt{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+button.st{background:#ffc75a;color:#2a1b00}
+@media (max-width:560px){.rcItem{flex-wrap:wrap}.rcItem img{width:80px}.rcItem .bt{width:100%;justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -56,6 +66,16 @@ tr.pl{cursor:pointer}tr.pl:hover{background:var(--soft)}
       </div>
       <p class="note" id="asof"></p>
       <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="card" id="rcCard">
+      <h2>運営のおすすめ</h2>
+      <p class="note">曲を探して試聴し、「おすすめに追加」を押すと、ゲームの図鑑・ガチャ結果・曲の画面に「おすすめ」の印が付きます（プレイヤーがゲームを開き直すと反映されます）。</p>
+      <div class="rcPlayer" id="rcPlayer" hidden></div>
+      <div class="row" style="margin-bottom:8px"><label style="margin:0;flex:1;min-width:200px">曲名・ボカロP・歌声で探す<input id="rcQ" placeholder="例：ワールドイズマイン／DECO*27" autocomplete="off"></label>
+        <label style="margin:0">表示<select id="rcView"><option value="search">検索結果</option><option value="now">いまのおすすめ</option><option value="new">最近追加した曲</option></select></label></div>
+      <p class="note" id="rcMsg"></p>
+      <div class="rcList" id="rcList"></div>
     </div>
 
     <div class="card" id="ntCard">
@@ -202,8 +222,50 @@ $("#ntForm").addEventListener("submit",async e=>{e.preventDefault();const m=$("#
   if(error){m.textContent="出せませんでした："+error.message;return}
   m.textContent=code&&!$("#ntShow").checked?`お知らせを出しました。コード「${code}」は表示していないので、直接伝えてください。`:"お知らせを出しました";
   e.target.reset();$("#ntCo").value=0;$("#ntFr").value=0;$("#ntShow").checked=true;ntList()});
+// ===== 運営のおすすめ（Supabase の recos 表。ゲーム組み込みの一覧 RECO を上書きする） =====
+let RC_BASE=new Set(),RC_DB={},SABI0={},ITP0={};
+const rcOn=y=>y in RC_DB?RC_DB[y]:RC_BASE.has(y);
+async function rcInit(){
+  try{const s=await (await fetch("index.html",{cache:"no-store"})).text();
+    const m=s.match(/const RECO=new Set\((\[[^\]]*\])\)/);if(m)RC_BASE=new Set(JSON.parse(m[1]));
+    const k=s.indexOf("const SABI=");if(k>=0){const e=s.indexOf("};",k);try{SABI0=JSON.parse(s.slice(k+11,e+1))}catch(_){}}}catch(_){}
+  try{ITP0=await (await fetch("itp.json",{cache:"no-store"})).json()}catch(_){}
+  const {data,error}=await sb.from("recos").select("yt,shown");
+  if(error){$("#rcMsg").innerHTML=`<span class="err">おすすめの表を読み込めませんでした：${esc(error.message)}<br>recos の表がまだなら、手順の SQL を実行してください。</span>`}
+  else{RC_DB={};for(const r of data)RC_DB[r.yt]=!!r.shown}
+  rcRender()}
+function rcRows(){
+  const v=$("#rcView").value,q=$("#rcQ").value.trim().normalize("NFKC").toLowerCase();
+  let L=SONGS;
+  if(v==="now")L=SONGS.filter(s=>rcOn(s.yt));
+  else if(v==="new")L=[...SONGS].reverse().slice(0,40);
+  if(q)L=L.filter(s=>(s.t+" "+s.p+" "+(s.v||"")).normalize("NFKC").toLowerCase().includes(q));
+  else if(v==="search")return null;
+  return L}
+function rcRender(){
+  const L=rcRows(),n=SONGS.filter(s=>rcOn(s.yt)).length;
+  $("#rcView").options[1].textContent=`いまのおすすめ（${n}曲）`;
+  if(!L){$("#rcList").innerHTML='<p class="note">曲名やボカロP名を入れると、ここに候補が出ます。</p>';return}
+  if(!L.length){$("#rcList").innerHTML='<p class="note">見つかりませんでした。</p>';return}
+  $("#rcList").innerHTML=L.slice(0,60).map(s=>{const on=rcOn(s.yt);return`<div class="rcItem${on?" on":""}"><img src="https://i.ytimg.com/vi/${esc(s.yt)}/mqdefault.jpg" alt="" loading="lazy"><div class="tx"><b>${esc(s.t)}</b><span class="note">${esc(s.p)}${s.v?" ／ "+esc(s.v):""}${s.date?" ／ "+esc(s.date):""}</span></div>
+    <div class="bt"><button data-rcplay="${esc(s.yt)}">▶ 試聴</button>${ITP0[s.yt]?`<button data-rcap="${esc(s.yt)}">♪ Apple試聴</button>`:""}<button class="${on?"":"st"}" data-rctog="${esc(s.yt)}">${on?"★ おすすめから外す":"☆ おすすめに追加"}</button></div></div>`}).join("")+(L.length>60?`<p class="note">ほか${L.length-60}曲。もっと絞りこんでください。</p>`:"")}
+function rcPlay(y,apple){const s=byYt[y]||{t:""},P=$("#rcPlayer");P.hidden=false;
+  if(apple){const v=ITP0[y][1],u=/^https?:/.test(v)?v:"https://audio-ssl.itunes.apple.com/itunes-assets/"+v;
+    P.innerHTML=`<b>${esc(s.t)}</b><audio controls autoplay src="${esc(u)}" style="width:100%;max-width:560px"></audio><div class="row"><button data-rctog="${esc(y)}" class="${rcOn(y)?"":"st"}">${rcOn(y)?"★ おすすめから外す":"☆ おすすめに追加"}</button><button data-rcclose>閉じる</button></div>`}
+  else{const st=Math.max(0,Math.floor(+SABI0[y]||0));
+    P.innerHTML=`<b>${esc(s.t)}</b><iframe src="https://www.youtube.com/embed/${encodeURIComponent(y)}?autoplay=1&start=${st}&playsinline=1" allow="autoplay; encrypted-media" allowfullscreen title="試聴"></iframe><div class="row"><button data-rctog="${esc(y)}" class="${rcOn(y)?"":"st"}">${rcOn(y)?"★ おすすめから外す":"☆ おすすめに追加"}</button><button data-rcclose>閉じる</button><span class="note">サビの位置から流れます</span></div>`}
+  P.scrollIntoView({behavior:"smooth",block:"nearest"})}
+async function rcToggle(y){const on=!rcOn(y),m=$("#rcMsg");m.textContent="保存中…";
+  let r;if(!on&&!RC_BASE.has(y))r=await sb.from("recos").delete().eq("yt",y);
+  else r=await sb.from("recos").upsert({yt:y,shown:on,updated_at:new Date().toISOString()});
+  if(r.error){m.innerHTML=`<span class="err">保存できませんでした：${esc(r.error.message)}</span>`;return}
+  if(!on&&!RC_BASE.has(y))delete RC_DB[y];else RC_DB[y]=on;
+  m.textContent=`「${(byYt[y]||{}).t||y}」を${on?"おすすめに追加しました":"おすすめから外しました"}`;
+  rcRender();const P=$("#rcPlayer");P.querySelectorAll("[data-rctog]").forEach(b=>{b.className=rcOn(y)?"":"st";b.textContent=rcOn(y)?"★ おすすめから外す":"☆ おすすめに追加"})}
+$("#rcQ").addEventListener("input",()=>{if($("#rcView").value!=="search"&&$("#rcQ").value)$("#rcView").value="search";rcRender()});
+$("#rcView").addEventListener("change",rcRender);
 async function start(){
-  try{await loadSongs();await loadRows();ntList();$("#loginCard").hidden=true;$("#main").hidden=false;render()}
+  try{await loadSongs();await loadRows();ntList();rcInit();$("#loginCard").hidden=true;$("#main").hidden=false;render()}
   catch(e){$("#loginMsg").textContent="読み込みに失敗しました："+(e.message||e)}
 }
 document.addEventListener("click",e=>{const t=e.target.closest("button,tr.pl");if(!t)return;
@@ -215,6 +277,10 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,tr.pl");i
     $("#codeBox").innerHTML=`<textarea readonly style="width:100%;height:90px;font-size:11px">${esc(code)}</textarea><div class="row"><button id="cpCode">コードをコピー</button></div>`;}
   else if(t.id==="cpCode"){const ta=$("#codeBox textarea");ta.select();(navigator.clipboard?navigator.clipboard.writeText(ta.value):Promise.reject()).then(()=>{t.textContent="コピーしました"},()=>{document.execCommand("copy");t.textContent="コピーしました"})}
   else if(t.dataset.ntdel){if(confirm("このお知らせを削除しますか？（コードも使えなくなります）"))sb.from("notices").delete().eq("id",+t.dataset.ntdel).then(({error})=>{if(error)alert("削除できませんでした："+error.message);ntList()})}
+  else if(t.dataset.rcplay)rcPlay(t.dataset.rcplay,false);
+  else if(t.dataset.rcap)rcPlay(t.dataset.rcap,true);
+  else if(t.dataset.rctog)rcToggle(t.dataset.rctog);
+  else if(t.dataset.rcclose!==undefined){$("#rcPlayer").hidden=true;$("#rcPlayer").innerHTML=""}
   else if(t.id==="reload")start();
   else if(t.id==="csv")csv();
   else if(t.id==="logout")sb.auth.signOut().then(()=>location.reload());
